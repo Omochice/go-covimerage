@@ -60,12 +60,20 @@ func (r *TextReporter) Generate(writer io.Writer) error {
 	sort.Strings(paths)
 
 	// Write header
-	fmt.Fprintf(writer, "%-50s %8s %8s %8s", "Name", "Stmts", "Miss", "Cover")
-	if r.showMissing {
-		fmt.Fprintf(writer, " %s", "Missing")
+	if _, err := fmt.Fprintf(writer, "%-50s %8s %8s %8s", "Name", "Stmts", "Miss", "Cover"); err != nil {
+		return err
 	}
-	fmt.Fprintln(writer)
-	fmt.Fprintln(writer, strings.Repeat("-", 80))
+	if r.showMissing {
+		if _, err := fmt.Fprintf(writer, " %s", "Missing"); err != nil {
+			return err
+		}
+	}
+	if _, err := fmt.Fprintln(writer); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintln(writer, strings.Repeat("-", 80)); err != nil {
+		return err
+	}
 
 	// Track totals
 	totalLines := 0
@@ -94,26 +102,36 @@ func (r *TextReporter) Generate(writer io.Writer) error {
 		totalCovered += sc.CoveredLines
 
 		// Format output
-		fmt.Fprintf(writer, "%-50s %8d %8d %7.0f%%", path, sc.TotalLines, missed, percentage)
+		if _, err := fmt.Fprintf(writer, "%-50s %8d %8d %7.0f%%", path, sc.TotalLines, missed, percentage); err != nil {
+			return err
+		}
 
 		// Add missing lines if requested
 		if r.showMissing && len(sc.MissingLines) > 0 {
 			missingStr := formatLineNumbers(sc.MissingLines)
-			fmt.Fprintf(writer, " %s", missingStr)
+			if _, err := fmt.Fprintf(writer, " %s", missingStr); err != nil {
+				return err
+			}
 		}
 
-		fmt.Fprintln(writer)
+		if _, err := fmt.Fprintln(writer); err != nil {
+			return err
+		}
 	}
 
 	// Write summary line
-	fmt.Fprintln(writer, strings.Repeat("-", 80))
+	if _, err := fmt.Fprintln(writer, strings.Repeat("-", 80)); err != nil {
+		return err
+	}
 	totalMissed := totalLines - totalCovered
 	totalPercentage := 0.0
 	if totalLines > 0 {
 		totalPercentage = (float64(totalCovered) / float64(totalLines)) * 100.0
 	}
 
-	fmt.Fprintf(writer, "%-50s %8d %8d %7.0f%%\n", "TOTAL", totalLines, totalMissed, totalPercentage)
+	if _, err := fmt.Fprintf(writer, "%-50s %8d %8d %7.0f%%\n", "TOTAL", totalLines, totalMissed, totalPercentage); err != nil {
+		return err
+	}
 
 	return nil
 }

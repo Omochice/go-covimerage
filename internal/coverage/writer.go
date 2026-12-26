@@ -2,6 +2,7 @@ package coverage
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 )
@@ -24,19 +25,19 @@ func (w *Writer) WriteJSON(writer io.Writer) error {
 }
 
 // WriteJSONToFile writes coverage data to a JSON file
-func (w *Writer) WriteJSONToFile(path string) error {
+func (w *Writer) WriteJSONToFile(path string) (err error) {
 	file, err := os.Create(path)
 	if err != nil {
 		return err
 	}
-	defer file.Close()
+	defer func() { err = errors.Join(err, file.Close()) }()
 
 	return w.WriteJSON(file)
 }
 
 // WriteCoverage writes in custom coverage format
 // If append is true, merges with existing data
-func (w *Writer) WriteCoverage(path string, appendMode bool) error {
+func (w *Writer) WriteCoverage(path string, appendMode bool) (err error) {
 	var mergedData *CoverageData
 
 	if appendMode {
@@ -61,7 +62,7 @@ func (w *Writer) WriteCoverage(path string, appendMode bool) error {
 	if err != nil {
 		return err
 	}
-	defer file.Close()
+	defer func() { err = errors.Join(err, file.Close()) }()
 
 	encoder := json.NewEncoder(file)
 	encoder.SetIndent("", "  ")
@@ -74,7 +75,7 @@ func LoadCoverageData(path string) (*CoverageData, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	var data CoverageData
 	decoder := json.NewDecoder(file)
