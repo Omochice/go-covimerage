@@ -4,7 +4,10 @@ import (
 	"encoding/xml"
 	"errors"
 	"io"
+	"maps"
 	"os"
+	"path/filepath"
+	"slices"
 	"sort"
 	"time"
 
@@ -104,6 +107,7 @@ func (r *XMLReporter) Generate(writer io.Writer) error {
 	// Process each script
 	for _, path := range paths {
 		sc := r.data.Scripts[path]
+		name := relativeTo(r.baseDir, path)
 
 		// Calculate line rate for this script
 		scriptLineRate := 0.0
@@ -113,37 +117,17 @@ func (r *XMLReporter) Generate(writer io.Writer) error {
 
 		// Create class (file) entry
 		class := Class{
-			Name:       path,
-			Filename:   path,
+			Name:       name,
+			Filename:   name,
 			LineRate:   scriptLineRate,
 			BranchRate: 0.0,
 			Complexity: 0.0,
 			Lines:      []Line{},
 		}
 
-		// Add line entries
-		lineNumbers := make([]int, 0, len(sc.ExecutedLines))
-		for lineNum := range sc.ExecutedLines {
-			lineNumbers = append(lineNumbers, lineNum)
-		}
-		sort.Ints(lineNumbers)
-
-		for _, lineNum := range lineNumbers {
-			hits := sc.ExecutedLines[lineNum]
-			class.Lines = append(class.Lines, Line{
-				Number: lineNum,
-				Hits:   hits,
-				Branch: false,
-			})
-		}
-
-		// Add missing lines with 0 hits
-		for _, lineNum := range sc.MissingLines {
-			class.Lines = append(class.Lines, Line{
-				Number: lineNum,
-				Hits:   0,
-				Branch: false,
-			})
+		hits := sc.Hits()
+		for _, number := range slices.Sorted(maps.Keys(hits)) {
+			class.Lines = append(class.Lines, Line{Number: number, Hits: hits[number]})
 		}
 
 		pkg.Classes = append(pkg.Classes, class)
@@ -169,4 +153,30 @@ func (r *XMLReporter) WriteToFile(path string) (err error) {
 	defer func() { err = errors.Join(err, file.Close()) }()
 
 	return r.Generate(file)
+}
+
+// relativeTo returns path relative to baseDir, or path itself when it is outside of baseDir
+func relativeTo(baseDir, path string) string {
+	if baseDir == "" {
+		return path
+	}
+
+	if relative, err := filepath.Rel(baseDir, path); err == nil && filepath.IsLocal(relative) {
+		return filepath.ToSlash(relative)
+	}
+
+	// Vim resolves symlinks in the paths it reports, while the working directory may still contain them.
+	relative, err := filepath.Rel(resolveSymlinks(baseDir), resolveSymlinks(path))
+	if err != nil || !filepath.IsLocal(relative) {
+		return path
+	}
+	return filepath.ToSlash(relative)
+}
+
+func resolveSymlinks(path string) string {
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return path
+	}
+	return resolved
 }
