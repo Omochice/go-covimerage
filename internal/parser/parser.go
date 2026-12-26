@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"io"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -24,12 +25,7 @@ func NewParser() *Parser {
 
 // extractScriptPath extracts the script path from a SCRIPT line
 func (p *Parser) extractScriptPath(line string) string {
-	// Format: "SCRIPT  /path/to/script.vim" or "SCRIPT /path/to/script.vim"
-	parts := strings.Fields(line)
-	if len(parts) >= 2 {
-		return parts[1]
-	}
-	return ""
+	return strings.TrimSpace(strings.TrimPrefix(line, "SCRIPT"))
 }
 
 // countedLinePattern matches a table row whose line was executed.
@@ -112,24 +108,40 @@ func (p *Parser) extractFunctionName(line string) string {
 	return ""
 }
 
-// parseFunctionDefinition parses the "Defined:" line
-// Format: "    Defined: /path/to/file.vim line 10"
-func (p *Parser) parseFunctionDefinition(line string) (string, int) {
-	// Remove leading spaces and "Defined:" prefix
-	line = strings.TrimSpace(line)
-	line = strings.TrimPrefix(line, "Defined:")
-	line = strings.TrimSpace(line)
+// definitionPattern accepts both "path:10" and the older "path line 10"
+var definitionPattern = regexp.MustCompile(`^(.*)(?::| line )(\d+)$`)
 
-	// Split by " line "
-	parts := strings.Split(line, " line ")
-	if len(parts) != 2 {
+// parseFunctionDefinition parses the "Defined:" line
+func (p *Parser) parseFunctionDefinition(line string) (string, int) {
+	location := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "Defined:"))
+
+	match := definitionPattern.FindStringSubmatch(location)
+	if match == nil {
 		return "", 0
 	}
 
-	path := strings.TrimSpace(parts[0])
-	lineNum, _ := strconv.Atoi(strings.TrimSpace(parts[1]))
+	lineNumber, err := strconv.Atoi(match[2])
+	if err != nil {
+		return "", 0
+	}
 
-	return path, lineNum
+	return match[1], lineNumber
+}
+
+// expandHome undoes the abbreviation of the home directory in a "Defined:" line.
+// SCRIPT lines are never abbreviated, so the two paths would not match otherwise.
+func expandHome(path string) string {
+	rest, abbreviated := strings.CutPrefix(path, "~/")
+	if !abbreviated {
+		return path
+	}
+
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return path
+	}
+
+	return filepath.Join(home, rest)
 }
 
 // parseCalledCount parses the "Called N times" line
@@ -220,7 +232,8 @@ func (p *Parser) Parse(reader io.Reader) (*Profile, error) {
 func (p *Parser) parseFunctionMetadata(function *Function, line string) {
 	switch metadata := strings.TrimSpace(line); {
 	case strings.HasPrefix(metadata, "Defined:"):
-		function.Defined, function.StartLine = p.parseFunctionDefinition(metadata)
+		path, startLine := p.parseFunctionDefinition(metadata)
+		function.Defined, function.StartLine = expandHome(path), startLine
 	case strings.HasPrefix(metadata, "Called"):
 		function.Count = p.parseCalledCount(metadata)
 	case strings.HasPrefix(metadata, "Total time:"):
