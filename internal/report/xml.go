@@ -13,12 +13,14 @@ import (
 
 // XMLReporter generates Cobertura XML reports
 type XMLReporter struct {
-	data *coverage.CoverageData
+	data    *coverage.CoverageData
+	baseDir string
 }
 
-// NewXMLReporter creates a new XMLReporter instance
-func NewXMLReporter(data *coverage.CoverageData) *XMLReporter {
-	return &XMLReporter{data: data}
+// NewXMLReporter creates a new XMLReporter instance.
+// Files below baseDir are named relative to it; an empty baseDir keeps every path as it is.
+func NewXMLReporter(data *coverage.CoverageData, baseDir string) *XMLReporter {
+	return &XMLReporter{data: data, baseDir: baseDir}
 }
 
 // Coverage represents the root Cobertura XML element
