@@ -1,79 +1,97 @@
 package coverage
 
 import (
-	"sort"
+	"regexp"
+	"strings"
 
 	"github.com/omochice/go-covimerage/internal/parser"
 )
 
-// Mapper maps function execution data to script coverage
-type Mapper struct{}
+var (
+	// A block end that ran is excluded as well, because one that did not run has no count and the total would depend on the run.
+	nonExecutablePattern = regexp.MustCompile(`^\s*("|end|$)`)
 
-// NewMapper creates a new Mapper instance
-func NewMapper() *Mapper {
-	return &Mapper{}
+	// Vim joins these lines, including the comments between them, into the line above.
+	continuationPattern = regexp.MustCompile(`^\s*(\\|"\\ )`)
+)
+
+func isExecutable(source string) bool {
+	return !nonExecutablePattern.MatchString(source)
 }
 
-// MapFunctionToScript maps function line execution data to script lines
-func (m *Mapper) MapFunctionToScript(fn *parser.Function, sc *ScriptCoverage) error {
-	// Skip if function doesn't have start line information
-	if fn.StartLine == 0 {
-		return nil
-	}
-
-	// Skip if function is not defined in this script
-	if fn.Defined != "" && fn.Defined != sc.Path {
-		return nil
-	}
-
-	// Map each line in the function to the corresponding script line
-	for _, line := range fn.Lines {
-		// Calculate the actual line number in the script
-		// Function line numbers are relative to the function start
-		// Script line = StartLine + function line number
-		scriptLine := fn.StartLine + line.Number
-
-		// Accumulate the execution count
-		if existingCount, exists := sc.ExecutedLines[scriptLine]; exists {
-			sc.ExecutedLines[scriptLine] = existingCount + line.Count
-		} else {
-			sc.ExecutedLines[scriptLine] = line.Count
-		}
-	}
-
-	return nil
+// scriptMapper collects execution counts on the lines of one script
+type scriptMapper struct {
+	lines  map[int]*parser.Line
+	heads  map[int]int // Line number -> first line of the statement it belongs to
+	counts map[int]int // First line of a statement -> execution count
 }
 
-// CalculateMissingLines determines which lines were not executed
-func (m *Mapper) CalculateMissingLines(sc *ScriptCoverage) {
-	if sc.TotalLines == 0 {
-		sc.MissingLines = []int{}
-		return
+func newScriptMapper(script *parser.Script) *scriptMapper {
+	m := &scriptMapper{
+		lines:  script.Lines,
+		heads:  make(map[int]int, len(script.Lines)),
+		counts: make(map[int]int, len(script.Lines)),
 	}
 
-	missing := make([]int, 0)
-
-	// Check each line from 1 to TotalLines
-	for i := 1; i <= sc.TotalLines; i++ {
-		if _, exists := sc.ExecutedLines[i]; !exists {
-			missing = append(missing, i)
+	for number := 1; number <= len(m.lines); number++ {
+		line := m.lines[number]
+		if number > 1 && continuationPattern.MatchString(line.Source) {
+			m.heads[number] = m.heads[number-1]
+			continue
 		}
+		m.heads[number] = number
+		m.counts[number] = line.Count
 	}
 
-	// Sort for consistent output
-	sort.Ints(missing)
-	sc.MissingLines = missing
+	return m
 }
 
-// CalculateCoveredLines counts how many lines were executed
-func (m *Mapper) CalculateCoveredLines(sc *ScriptCoverage) {
-	covered := 0
+// addFunction adds the counts of a function defined in the script.
+// It returns false and adds nothing when the script does not contain the lines of the function, as for one defined by :execute.
+func (m *scriptMapper) addFunction(function *parser.Function) bool {
+	counts := make(map[int]int, len(function.Lines))
 
-	for _, count := range sc.ExecutedLines {
-		if count > 0 {
-			covered++
+	number := function.StartLine
+	for _, line := range function.Lines {
+		number = m.nextStatement(number)
+		if number == 0 || !isSameStatement(m.lines[number].Source, line.Source) {
+			return false
 		}
+		counts[number] = line.Count
 	}
 
-	sc.CoveredLines = covered
+	for number, count := range counts {
+		m.counts[number] += count
+	}
+	return true
+}
+
+// nextStatement returns the first line of the statement after the given line, or 0 at the end of the script
+func (m *scriptMapper) nextStatement(number int) int {
+	for next := number + 1; next <= len(m.lines); next++ {
+		if m.heads[next] == next {
+			return next
+		}
+	}
+	return 0
+}
+
+// isSameStatement compares only the first line of a statement, because the rest of the joined line depends on how the editor joins it
+func isSameStatement(head, joined string) bool {
+	if head == "" {
+		return joined == ""
+	}
+	return strings.HasPrefix(joined, head)
+}
+
+// hits returns the execution count of every executable line
+func (m *scriptMapper) hits() map[int]int {
+	hits := make(map[int]int)
+	for number, line := range m.lines {
+		head := m.heads[number]
+		if isExecutable(line.Source) && isExecutable(m.lines[head].Source) {
+			hits[number] = m.counts[head]
+		}
+	}
+	return hits
 }
