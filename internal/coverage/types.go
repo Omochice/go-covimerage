@@ -1,5 +1,10 @@
 package coverage
 
+import (
+	"maps"
+	"slices"
+)
+
 // ScriptCoverage represents coverage for a single script
 type ScriptCoverage struct {
 	Path          string      `json:"path"`           // Path to the script file
@@ -7,6 +12,49 @@ type ScriptCoverage struct {
 	MissingLines  []int       `json:"missing_lines"`  // Lines not executed
 	TotalLines    int         `json:"total_lines"`    // Total executable lines
 	CoveredLines  int         `json:"covered_lines"`  // Lines executed at least once
+}
+
+// newScriptCoverage builds the coverage of a script from the hits of its executable lines
+func newScriptCoverage(path string, hits map[int]int) *ScriptCoverage {
+	sc := &ScriptCoverage{
+		Path:          path,
+		ExecutedLines: make(map[int]int),
+		MissingLines:  []int{},
+		TotalLines:    len(hits),
+	}
+
+	for line, count := range hits {
+		if count > 0 {
+			sc.ExecutedLines[line] = count
+		} else {
+			sc.MissingLines = append(sc.MissingLines, line)
+		}
+	}
+	slices.Sort(sc.MissingLines)
+	sc.CoveredLines = len(sc.ExecutedLines)
+
+	return sc
+}
+
+// Hits returns the execution count of every executable line, 0 for a missing one
+func (sc *ScriptCoverage) Hits() map[int]int {
+	hits := make(map[int]int, len(sc.ExecutedLines)+len(sc.MissingLines))
+	for _, line := range sc.MissingLines {
+		hits[line] = 0
+	}
+	maps.Copy(hits, sc.ExecutedLines)
+	return hits
+}
+
+// addHits adds the hits of a script to those of another run
+func addHits(total, added map[int]int) map[int]int {
+	if total == nil {
+		return added
+	}
+	for line, count := range added {
+		total[line] += count
+	}
+	return total
 }
 
 // CoveragePercentage calculates the coverage percentage for this script

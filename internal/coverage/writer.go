@@ -87,54 +87,19 @@ func LoadCoverageData(path string) (*CoverageData, error) {
 }
 
 // mergeCoverageData merges two coverage data sets
-func mergeCoverageData(existing, new *CoverageData) *CoverageData {
+func mergeCoverageData(existing, added *CoverageData) *CoverageData {
 	merged := &CoverageData{
 		Scripts: make(map[string]*ScriptCoverage),
-		Version: new.Version,
+		Version: added.Version,
 	}
 
-	// Copy existing scripts
-	for path, sc := range existing.Scripts {
-		merged.Scripts[path] = &ScriptCoverage{
-			Path:          sc.Path,
-			ExecutedLines: make(map[int]int),
-			MissingLines:  append([]int{}, sc.MissingLines...),
-			TotalLines:    sc.TotalLines,
-			CoveredLines:  sc.CoveredLines,
-		}
-		for line, count := range sc.ExecutedLines {
-			merged.Scripts[path].ExecutedLines[line] = count
-		}
-	}
-
-	// Merge new scripts
-	for path, sc := range new.Scripts {
-		if existingSc, exists := merged.Scripts[path]; exists {
-			// Merge execution counts
-			for line, count := range sc.ExecutedLines {
-				if existingCount, ok := existingSc.ExecutedLines[line]; ok {
-					existingSc.ExecutedLines[line] = existingCount + count
-				} else {
-					existingSc.ExecutedLines[line] = count
-				}
+	for _, data := range []*CoverageData{existing, added} {
+		for path, sc := range data.Scripts {
+			hits := sc.Hits()
+			if previous, exists := merged.Scripts[path]; exists {
+				hits = addHits(previous.Hits(), hits)
 			}
-
-			// Recalculate statistics
-			mapper := NewMapper()
-			mapper.CalculateCoveredLines(existingSc)
-			mapper.CalculateMissingLines(existingSc)
-		} else {
-			// Add new script
-			merged.Scripts[path] = &ScriptCoverage{
-				Path:          sc.Path,
-				ExecutedLines: make(map[int]int),
-				MissingLines:  append([]int{}, sc.MissingLines...),
-				TotalLines:    sc.TotalLines,
-				CoveredLines:  sc.CoveredLines,
-			}
-			for line, count := range sc.ExecutedLines {
-				merged.Scripts[path].ExecutedLines[line] = count
-			}
+			merged.Scripts[path] = newScriptCoverage(path, hits)
 		}
 	}
 
