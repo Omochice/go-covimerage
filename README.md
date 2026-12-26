@@ -75,6 +75,7 @@ go-covimerage write-coverage --append profile.txt
 ```
 
 **Options:**
+
 - `--data-file` - Output file path (default: `.coverage`)
 - `--append` - Append to existing coverage data
 
@@ -92,6 +93,7 @@ go-covimerage xml --data-file=my-coverage.json --output=report.xml
 ```
 
 **Options:**
+
 - `--data-file` - Coverage data file to read (default: `.coverage`)
 - `--output` - Output file path (default: `coverage.xml`)
 
@@ -129,7 +131,7 @@ make install
 
 ### Project Structure
 
-```
+```text
 go-covimerage/
 ├── cmd/go-covimerage/     # CLI entry point
 ├── internal/
@@ -143,6 +145,7 @@ go-covimerage/
 ## Implementation Status
 
 **Completed:**
+
 - ✅ Vim profile parser
 - ✅ Coverage data generation and merging
 - ✅ JSON coverage writer
@@ -151,6 +154,7 @@ go-covimerage/
 - ✅ CLI with `write-coverage` and `xml` commands
 
 **Future Work:**
+
 - ⏳ `run` command (wrap Vim execution with profiling)
 - ⏳ `report` command (generate text reports from coverage data)
 - ⏳ Configuration file support
