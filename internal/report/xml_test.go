@@ -3,6 +3,8 @@ package report
 import (
 	"bytes"
 	"encoding/xml"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -91,7 +93,7 @@ func TestXMLReporter_WriteToFile(t *testing.T) {
 		Version: "1.0",
 	}
 
-	tmpFile := "/tmp/claude/coverage.xml"
+	tmpFile := filepath.Join(t.TempDir(), "coverage.xml")
 
 	reporter := NewXMLReporter(coverageData)
 	err := reporter.WriteToFile(tmpFile)
@@ -100,6 +102,7 @@ func TestXMLReporter_WriteToFile(t *testing.T) {
 		t.Fatalf("Unexpected error: %v", err)
 	}
 
-	// File should exist
-	// (Cleanup happens in defer in actual usage)
+	if _, err := os.Stat(tmpFile); err != nil {
+		t.Errorf("Expected report file to exist: %v", err)
+	}
 }

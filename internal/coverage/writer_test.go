@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -59,8 +60,7 @@ func TestWriter_WriteJSONToFile(t *testing.T) {
 		Version: "1.0",
 	}
 
-	tmpFile := "/tmp/claude/test_coverage.json"
-	defer os.Remove(tmpFile)
+	tmpFile := filepath.Join(t.TempDir(), "test_coverage.json")
 
 	writer := NewWriter(coverageData)
 	err := writer.WriteJSONToFile(tmpFile)
@@ -95,8 +95,7 @@ func TestWriter_WriteCoverage(t *testing.T) {
 		Version: "1.0",
 	}
 
-	tmpFile := "/tmp/claude/test.coverage"
-	defer os.Remove(tmpFile)
+	tmpFile := filepath.Join(t.TempDir(), "test.coverage")
 
 	writer := NewWriter(coverageData)
 	err := writer.WriteCoverage(tmpFile, false)
@@ -125,8 +124,7 @@ func TestWriter_WriteCoverage_Append(t *testing.T) {
 		Version: "1.0",
 	}
 
-	tmpFile := "/tmp/claude/test_append.coverage"
-	defer os.Remove(tmpFile)
+	tmpFile := filepath.Join(t.TempDir(), "test_append.coverage")
 
 	// Write initial data
 	writer1 := NewWriter(initialData)
@@ -177,8 +175,7 @@ func TestLoadCoverageData(t *testing.T) {
 		Version: "1.0",
 	}
 
-	tmpFile := "/tmp/claude/test_load.coverage"
-	defer os.Remove(tmpFile)
+	tmpFile := filepath.Join(t.TempDir(), "test_load.coverage")
 
 	// Write data
 	writer := NewWriter(original)
