@@ -2,9 +2,9 @@ package parser
 
 import (
 	"bufio"
-	"errors"
 	"io"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -32,72 +32,43 @@ func (p *Parser) extractScriptPath(line string) string {
 	return ""
 }
 
-// parseLineData parses a line of execution data
-// Format: "    count   total (s)   self (s)  code"
-func (p *Parser) parseLineData(line string, lineNumber int) (*Line, error) {
-	// Skip header line
-	if strings.Contains(line, "count  total (s)   self (s)") {
-		return nil, errors.New("header line")
+// countedLinePattern matches a table row whose line was executed.
+// The columns are matched by order instead of position, because their widths differ between Vim and Neovim and a count of six digits or more shifts the rest of the row.
+var countedLinePattern = regexp.MustCompile(`^ {0,4}(\d+)( +)(\d+\.\d+)(?: +(\d+\.\d+))? ?(.*)$`)
+
+// maxTotalTimeGap is the widest space between a count and a total time.
+// A single time further to the right is a self time, printed after an empty total time column.
+const maxTotalTimeGap = 3
+
+func isTableHeader(line string) bool {
+	return strings.HasPrefix(line, "count ")
+}
+
+// parseLineData parses a row of the execution table
+func (p *Parser) parseLineData(line string, lineNumber int) *Line {
+	match := countedLinePattern.FindStringSubmatch(line)
+	if match == nil {
+		return &Line{Number: lineNumber, Source: strings.TrimSpace(line)}
 	}
 
+	count, gap, first, second, source := match[1], match[2], match[3], match[4], match[5]
 	result := &Line{
 		Number: lineNumber,
+		Count:  p.parseCount(count),
+		Source: strings.TrimSpace(source),
 	}
 
-	// The line has fixed column positions
-	// Count is at the beginning, then we need to check which time columns are present
-	// We need to parse based on the actual spacing in the line
-
-	// If the line is too short or doesn't start with spaces, it has no execution data
-	if len(line) < 20 {
-		return result, nil
+	switch {
+	case second != "":
+		result.TotalTime = p.parseTime(first)
+		result.SelfTime = p.parseTime(second)
+	case len(gap) <= maxTotalTimeGap:
+		result.TotalTime = p.parseTime(first)
+	default:
+		result.SelfTime = p.parseTime(first)
 	}
 
-	// Extract fields - the format is space-separated but we need to be careful
-	fields := strings.Fields(line)
-
-	// If line has no execution data (empty or just code)
-	if len(fields) == 0 || !isNumeric(fields[0]) {
-		return result, nil
-	}
-
-	// Parse count (first field if numeric)
-	result.Count = p.parseCount(fields[0])
-
-	// Try to parse timing information
-	// Check positions in the original line to determine which time column is present
-	// Total time appears after count with some spacing
-	// Self time appears after total time (or after count if no total)
-
-	// Simple heuristic: if we have 2 time values, first is total, second is self
-	// If we have 1 time value and it appears after significant spacing, it might be self
-	timeFields := make([]string, 0)
-	for i := 1; i < len(fields) && len(timeFields) < 2; i++ {
-		if isTimeValue(fields[i]) {
-			timeFields = append(timeFields, fields[i])
-		}
-	}
-
-	if len(timeFields) == 2 {
-		// Both total and self present
-		result.TotalTime = p.parseTime(timeFields[0])
-		result.SelfTime = p.parseTime(timeFields[1])
-	} else if len(timeFields) == 1 {
-		// Only one time value
-		// Check position in original line to determine if it's total or self
-		// The total time column is around position 8-16
-		// The self time column is around position 20+
-		timeIdx := strings.Index(line, timeFields[0])
-		if timeIdx >= 8 && timeIdx < 18 {
-			// Appears in total time column position
-			result.TotalTime = p.parseTime(timeFields[0])
-		} else {
-			// Appears in self time column position
-			result.SelfTime = p.parseTime(timeFields[0])
-		}
-	}
-
-	return result, nil
+	return result
 }
 
 // parseTime parses a time string in seconds to Duration
@@ -129,18 +100,6 @@ func (p *Parser) parseCount(countStr string) int {
 	}
 
 	return count
-}
-
-// isNumeric checks if a string represents a number
-func isNumeric(s string) bool {
-	_, err := strconv.Atoi(s)
-	return err == nil
-}
-
-// isTimeValue checks if a string looks like a time value
-func isTimeValue(s string) bool {
-	_, err := strconv.ParseFloat(s, 64)
-	return err == nil && strings.Contains(s, ".")
 }
 
 // extractFunctionName extracts the function name from a FUNCTION line
@@ -264,7 +223,7 @@ func (p *Parser) Parse(reader io.Reader) (*Profile, error) {
 			}
 
 			// Check for line data header
-			if strings.Contains(line, "count  total (s)   self (s)") {
+			if isTableHeader(line) {
 				inScriptLines = true
 				continue
 			}
@@ -272,10 +231,7 @@ func (p *Parser) Parse(reader io.Reader) (*Profile, error) {
 			// Parse script lines
 			if inScriptLines && strings.TrimSpace(line) != "" {
 				scriptLineNum++
-				lineData, err := p.parseLineData(line, scriptLineNum)
-				if err == nil && lineData != nil {
-					currentScript.Lines[scriptLineNum] = lineData
-				}
+				currentScript.Lines[scriptLineNum] = p.parseLineData(line, scriptLineNum)
 			}
 		}
 
@@ -306,7 +262,7 @@ func (p *Parser) Parse(reader io.Reader) (*Profile, error) {
 			}
 
 			// Check for line data header
-			if strings.Contains(line, "count  total (s)   self (s)") {
+			if isTableHeader(line) {
 				inFunctionLines = true
 				continue
 			}
@@ -314,10 +270,7 @@ func (p *Parser) Parse(reader io.Reader) (*Profile, error) {
 			// Parse function lines
 			if inFunctionLines && strings.TrimSpace(line) != "" {
 				functionLineNum++
-				lineData, err := p.parseLineData(line, functionLineNum)
-				if err == nil && lineData != nil {
-					currentFunction.Lines = append(currentFunction.Lines, *lineData)
-				}
+				currentFunction.Lines = append(currentFunction.Lines, *p.parseLineData(line, functionLineNum))
 			}
 		}
 	}

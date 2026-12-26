@@ -8,6 +8,7 @@ type Line struct {
 	Count     int           // Execution count
 	TotalTime time.Duration // Total execution time
 	SelfTime  time.Duration // Self execution time (excluding called functions)
+	Source    string        // Source text without surrounding whitespace
 }
 
 // Function represents a function definition in Vim script
