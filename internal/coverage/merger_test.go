@@ -1,195 +1,199 @@
 package coverage
 
 import (
+	"maps"
+	"path/filepath"
+	"slices"
 	"testing"
-	"time"
 
 	"github.com/omochice/go-covimerage/internal/parser"
 )
 
-func TestMerger_Merge_SingleProfile(t *testing.T) {
-	// Create a simple profile
-	profile := &parser.Profile{
-		Scripts: map[string]*parser.Script{
-			"/path/to/script.vim": {
-				Path: "/path/to/script.vim",
-				Lines: map[int]*parser.Line{
-					1: {Number: 1, Count: 5, SelfTime: 10 * time.Microsecond},
-					2: {Number: 2, Count: 3, SelfTime: 20 * time.Microsecond},
-				},
-			},
-		},
-		Functions: []*parser.Function{},
+const (
+	vimProfile    = "../../testdata/fixtures/vim-9.2.profile"
+	neovimProfile = "../../testdata/fixtures/nvim-0.13.profile"
+	currentScript = "/home/user/project/autoload/current.vim"
+)
+
+func parseFixture(t *testing.T, path string) *parser.Profile {
+	t.Helper()
+	t.Setenv("HOME", "/home/user")
+	profile, err := parser.NewParser().ParseFile(path)
+	if err != nil {
+		t.Fatalf("Failed to parse %s: %v", path, err)
 	}
+	return profile
+}
 
-	merger := NewMerger([]*parser.Profile{profile})
-	coverageData, err := merger.Merge()
+func parseProfile(t *testing.T, content string) *parser.Profile {
+	t.Helper()
+	profile, err := parser.NewParser().ParseString(content)
+	if err != nil {
+		t.Fatalf("Failed to parse profile: %v", err)
+	}
+	return profile
+}
 
+func merge(t *testing.T, profiles ...*parser.Profile) *CoverageData {
+	t.Helper()
+	data, err := NewMerger(profiles).Merge()
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
 	}
+	return data
+}
 
-	if len(coverageData.Scripts) != 1 {
-		t.Errorf("Expected 1 script, got %d", len(coverageData.Scripts))
-	}
-
-	sc := coverageData.Scripts["/path/to/script.vim"]
+func assertLines(t *testing.T, sc *ScriptCoverage, executed map[int]int, missing []int) {
+	t.Helper()
 	if sc == nil {
 		t.Fatal("Expected script coverage to exist")
 	}
-
-	if sc.ExecutedLines[1] != 5 {
-		t.Errorf("Expected line 1 count 5, got %d", sc.ExecutedLines[1])
+	if !maps.Equal(sc.ExecutedLines, executed) {
+		t.Errorf("ExecutedLines = %v, want %v", sc.ExecutedLines, executed)
 	}
-	if sc.ExecutedLines[2] != 3 {
-		t.Errorf("Expected line 2 count 3, got %d", sc.ExecutedLines[2])
+	if !slices.Equal(sc.MissingLines, missing) {
+		t.Errorf("MissingLines = %v, want %v", sc.MissingLines, missing)
+	}
+	if sc.CoveredLines != len(executed) {
+		t.Errorf("CoveredLines = %d, want %d", sc.CoveredLines, len(executed))
+	}
+	if want := len(executed) + len(missing); sc.TotalLines != want {
+		t.Errorf("TotalLines = %d, want %d", sc.TotalLines, want)
 	}
 }
 
-func TestMerger_Merge_MultipleProfiles(t *testing.T) {
-	// Create two profiles with overlapping scripts
-	profile1 := &parser.Profile{
-		Scripts: map[string]*parser.Script{
-			"/path/to/script.vim": {
-				Path: "/path/to/script.vim",
-				Lines: map[int]*parser.Line{
-					1: {Number: 1, Count: 3, SelfTime: 10 * time.Microsecond},
-					2: {Number: 2, Count: 2, SelfTime: 15 * time.Microsecond},
-				},
-			},
-		},
-		Functions: []*parser.Function{},
-	}
+// Lines of testdata/fixtures/current.vim that never ran: the end of s:choose, the body of s:unused and the body of the last if.
+var currentMissing = []int{19, 20, 21, 22, 26, 35}
 
-	profile2 := &parser.Profile{
-		Scripts: map[string]*parser.Script{
-			"/path/to/script.vim": {
-				Path: "/path/to/script.vim",
-				Lines: map[int]*parser.Line{
-					1: {Number: 1, Count: 2, SelfTime: 5 * time.Microsecond},
-					3: {Number: 3, Count: 5, SelfTime: 20 * time.Microsecond},
-				},
-			},
-		},
-		Functions: []*parser.Function{},
+func currentExecuted(runs int) map[int]int {
+	perRun := map[int]int{
+		2: 1, 3: 1, 5: 1, 6: 1,
+		8: 1, 9: 2, 10: 2, 12: 2, 13: 2, 16: 2, 17: 2,
+		25: 1, 29: 1, 30: 1, 31: 100001, 32: 100000, 34: 1,
 	}
+	for line := range perRun {
+		perRun[line] *= runs
+	}
+	return perRun
+}
 
-	merger := NewMerger([]*parser.Profile{profile1, profile2})
-	coverageData, err := merger.Merge()
-
-	if err != nil {
-		t.Fatalf("Unexpected error: %v", err)
-	}
-
-	sc := coverageData.Scripts["/path/to/script.vim"]
-	if sc == nil {
-		t.Fatal("Expected script coverage to exist")
-	}
-
-	// Counts should be merged (added together)
-	if sc.ExecutedLines[1] != 5 { // 3 + 2
-		t.Errorf("Expected line 1 count 5, got %d", sc.ExecutedLines[1])
-	}
-	if sc.ExecutedLines[2] != 2 {
-		t.Errorf("Expected line 2 count 2, got %d", sc.ExecutedLines[2])
-	}
-	if sc.ExecutedLines[3] != 5 {
-		t.Errorf("Expected line 3 count 5, got %d", sc.ExecutedLines[3])
+func TestMerger_Merge_CountsExecutableLinesOfRealProfiles(t *testing.T) {
+	for _, path := range []string{vimProfile, neovimProfile} {
+		t.Run(path, func(t *testing.T) {
+			data := merge(t, parseFixture(t, path))
+			assertLines(t, data.Scripts[currentScript], currentExecuted(1), currentMissing)
+		})
 	}
 }
 
-func TestMerger_Merge_WithFunctions(t *testing.T) {
-	// Create a profile with functions
-	profile := &parser.Profile{
-		Scripts: map[string]*parser.Script{
-			"/path/to/script.vim": {
-				Path:  "/path/to/script.vim",
-				Lines: map[int]*parser.Line{},
-			},
-		},
-		Functions: []*parser.Function{
-			{
-				Name:      "TestFunc",
-				Defined:   "/path/to/script.vim",
-				StartLine: 10,
-				Count:     2,
-				Lines: []parser.Line{
-					{Number: 1, Count: 2, SelfTime: 10 * time.Microsecond},
-					{Number: 2, Count: 2, SelfTime: 15 * time.Microsecond},
-				},
-			},
-		},
-	}
+func TestMerger_Merge_AddsCountsOfProfiles(t *testing.T) {
+	data := merge(t, parseFixture(t, vimProfile), parseFixture(t, neovimProfile))
+	assertLines(t, data.Scripts[currentScript], currentExecuted(2), currentMissing)
+}
 
+func TestMerger_Merge_CoversLineExecutedInAnyProfile(t *testing.T) {
+	first := parseProfile(t, `SCRIPT  /a.vim
+Sourced 1 time
+
+count  total (s)   self (s)
+    1              0.000001 if g:x
+    1              0.000001   echo 1
+                            else
+                              echo 2
+                            endif
+`)
+	second := parseProfile(t, `SCRIPT  /a.vim
+Sourced 1 time
+
+count  total (s)   self (s)
+    1              0.000001 if g:x
+                              echo 1
+    1              0.000001 else
+    1              0.000001   echo 2
+    1              0.000001 endif
+`)
+	assertLines(t, merge(t, first).Scripts["/a.vim"], map[int]int{1: 1, 2: 1}, []int{3, 4})
+	assertLines(t, merge(t, first, second).Scripts["/a.vim"], map[int]int{1: 2, 2: 1, 3: 1, 4: 1}, nil)
+}
+
+func TestMerger_Merge_ReportsBodyOfUncalledFunctionAsMissing(t *testing.T) {
+	profile := parseProfile(t, `SCRIPT  /a.vim
+Sourced 1 time
+
+count  total (s)   self (s)
+    1              0.000001 function Unused()
+                              return 1
+                            endfunction
+`)
+	assertLines(t, merge(t, profile).Scripts["/a.vim"], map[int]int{1: 1}, []int{2})
+}
+
+func TestMerger_Merge_IgnoresFunctionThatDoesNotMatchItsScript(t *testing.T) {
+	profile := parseProfile(t, `SCRIPT  /a.vim
+Sourced 1 time
+
+count  total (s)   self (s)
+    1              0.000001 execute "function Generated()\n return 1\n endfunction"
+                            function Unused()
+                              echo 1
+                            endfunction
+
+FUNCTION  Generated()
+    Defined: /a.vim:1
+Called 5 times
+
+count  total (s)   self (s)
+    5              0.000001  return 1
+`)
 	merger := NewMerger([]*parser.Profile{profile})
-	coverageData, err := merger.Merge()
-
+	data, err := merger.Merge()
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
 	}
-
-	sc := coverageData.Scripts["/path/to/script.vim"]
-	if sc == nil {
-		t.Fatal("Expected script coverage to exist")
-	}
-
-	// Function lines should be mapped to script lines
-	// Function line 1 -> Script line 11 (StartLine + 1)
-	// Function line 2 -> Script line 12 (StartLine + 2)
-	if sc.ExecutedLines[11] != 2 {
-		t.Errorf("Expected line 11 count 2, got %d", sc.ExecutedLines[11])
-	}
-	if sc.ExecutedLines[12] != 2 {
-		t.Errorf("Expected line 12 count 2, got %d", sc.ExecutedLines[12])
+	assertLines(t, data.Scripts["/a.vim"], map[int]int{1: 1}, []int{2, 3})
+	if got := merger.UnmappedFunctions(); !slices.Equal(got, []string{"Generated()"}) {
+		t.Errorf("UnmappedFunctions = %v, want [Generated()]", got)
 	}
 }
 
 func TestMerger_Merge_EmptyProfiles(t *testing.T) {
-	merger := NewMerger([]*parser.Profile{})
-	coverageData, err := merger.Merge()
-
-	if err != nil {
-		t.Fatalf("Unexpected error: %v", err)
-	}
-
-	if len(coverageData.Scripts) != 0 {
-		t.Errorf("Expected 0 scripts, got %d", len(coverageData.Scripts))
+	if data := merge(t); len(data.Scripts) != 0 {
+		t.Errorf("Expected 0 scripts, got %d", len(data.Scripts))
 	}
 }
 
 func TestMerger_WithSourceFilter(t *testing.T) {
 	profile := &parser.Profile{
 		Scripts: map[string]*parser.Script{
-			"/path/to/included.vim": {
-				Path:  "/path/to/included.vim",
-				Lines: map[int]*parser.Line{1: {Number: 1, Count: 1}},
-			},
-			"/other/excluded.vim": {
-				Path:  "/other/excluded.vim",
-				Lines: map[int]*parser.Line{1: {Number: 1, Count: 1}},
-			},
+			"/path/to/included.vim": {Path: "/path/to/included.vim"},
+			"/other/excluded.vim":   {Path: "/other/excluded.vim"},
 		},
-		Functions: []*parser.Function{},
 	}
 
 	merger := NewMerger([]*parser.Profile{profile})
 	merger.SetSourceFilter([]string{"/path/to"})
-
-	coverageData, err := merger.Merge()
-
+	data, err := merger.Merge()
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
 	}
 
-	// Should only include scripts matching the filter
-	if len(coverageData.Scripts) != 1 {
-		t.Errorf("Expected 1 script after filtering, got %d", len(coverageData.Scripts))
+	if got := slices.Collect(maps.Keys(data.Scripts)); !slices.Equal(got, []string{"/path/to/included.vim"}) {
+		t.Errorf("Scripts = %v, want only /path/to/included.vim", got)
+	}
+}
+
+func TestWriter_WriteCoverage_AppendAddsToTheSameScript(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "coverage")
+	for _, profile := range []string{vimProfile, neovimProfile} {
+		data := merge(t, parseFixture(t, profile))
+		if err := NewWriter(data).WriteCoverage(path, true); err != nil {
+			t.Fatalf("Failed to write coverage: %v", err)
+		}
 	}
 
-	if _, exists := coverageData.Scripts["/path/to/included.vim"]; !exists {
-		t.Error("Expected /path/to/included.vim to be included")
+	data, err := LoadCoverageData(path)
+	if err != nil {
+		t.Fatalf("Failed to load coverage: %v", err)
 	}
-	if _, exists := coverageData.Scripts["/other/excluded.vim"]; exists {
-		t.Error("Expected /other/excluded.vim to be excluded")
-	}
+	assertLines(t, data.Scripts[currentScript], currentExecuted(2), currentMissing)
 }

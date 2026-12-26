@@ -129,3 +129,8 @@ func (m *Merger) matchesSourceFilter(path string) bool {
 
 	return false
 }
+
+// UnmappedFunctions returns the names of functions whose lines could not be found in their script
+func (m *Merger) UnmappedFunctions() []string {
+	return nil
+}
