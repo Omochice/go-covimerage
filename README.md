@@ -24,7 +24,13 @@ Or build from source:
 ```bash
 git clone https://github.com/omochice/go-covimerage
 cd go-covimerage
-make build
+go build ./cmd/go-covimerage
+```
+
+Or run it with Nix:
+
+```bash
+nix run github:Omochice/go-covimerage -- help
 ```
 
 ## Usage
@@ -106,27 +112,24 @@ The body of a heredoc (`let x =<< END`) is reported as not executed, because Vim
 
 ## Development
 
-### Running Tests
+The development environment is a Nix flake.
+Enter it with `nix develop`, or let direnv load it through `.envrc`.
 
 ```bash
 # Run all tests
-make test
-
-# Run tests with coverage
-make test-coverage
+go test ./...
 
 # Run tests for a specific package
 go test ./internal/parser/
-```
 
-### Building
+# Format the repository
+nix fmt
 
-```bash
-# Build binary
-make build
+# Build the binary into ./result
+nix build
 
-# Install locally
-make install
+# Run every check that CI runs, including the tests and linters
+nix flake check
 ```
 
 ### Project Structure
@@ -139,7 +142,7 @@ go-covimerage/
 │   ├── coverage/          # Coverage data generation
 │   └── report/            # Report generators (text, XML)
 ├── testdata/              # Test fixtures
-└── Makefile
+└── flake.nix              # Development environment, checks and package
 ```
 
 ## Implementation Status
