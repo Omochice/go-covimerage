@@ -52,6 +52,7 @@ func TestParser_ExtractScriptPath(t *testing.T) {
 		{"SCRIPT  /path/to/script.vim", "/path/to/script.vim"},
 		{"SCRIPT /another/path.vim", "/another/path.vim"},
 		{"SCRIPT  ~/user/script.vim", "~/user/script.vim"},
+		{"SCRIPT  /path with space/script.vim", "/path with space/script.vim"},
 	}
 
 	parser := NewParser()

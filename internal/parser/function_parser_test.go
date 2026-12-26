@@ -109,6 +109,16 @@ func TestParser_ParseFunctionDefinition(t *testing.T) {
 			wantPath:      "~/user/test.vim",
 			wantStartLine: 42,
 		},
+		{
+			input:         "    Defined: /path/to/script.vim:10",
+			wantPath:      "/path/to/script.vim",
+			wantStartLine: 10,
+		},
+		{
+			input:         "    Defined: /path with space/a:1.vim:10",
+			wantPath:      "/path with space/a:1.vim",
+			wantStartLine: 10,
+		},
 	}
 
 	parser := NewParser()
