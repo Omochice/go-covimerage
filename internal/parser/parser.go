@@ -22,33 +22,6 @@ func NewParser() *Parser {
 	}
 }
 
-// parseScriptHeader parses the SCRIPT header section
-func (p *Parser) parseScriptHeader(reader io.Reader) (*Script, error) {
-	scanner := bufio.NewScanner(reader)
-	var scriptPath string
-
-	for scanner.Scan() {
-		line := scanner.Text()
-
-		if strings.HasPrefix(line, "SCRIPT") {
-			scriptPath = p.extractScriptPath(line)
-			break
-		}
-	}
-
-	if err := scanner.Err(); err != nil {
-		return nil, err
-	}
-
-	script := &Script{
-		Path:      scriptPath,
-		Lines:     make(map[int]*Line),
-		Functions: make(map[string]*Function),
-	}
-
-	return script, nil
-}
-
 // extractScriptPath extracts the script path from a SCRIPT line
 func (p *Parser) extractScriptPath(line string) string {
 	// Format: "SCRIPT  /path/to/script.vim" or "SCRIPT /path/to/script.vim"
@@ -168,72 +141,6 @@ func isNumeric(s string) bool {
 func isTimeValue(s string) bool {
 	_, err := strconv.ParseFloat(s, 64)
 	return err == nil && strings.Contains(s, ".")
-}
-
-// parseFunction parses a FUNCTION section
-func (p *Parser) parseFunction(reader io.Reader) (*Function, error) {
-	scanner := bufio.NewScanner(reader)
-	fn := &Function{
-		Lines: make([]Line, 0),
-	}
-
-	lineNum := 0
-	inLines := false
-
-	for scanner.Scan() {
-		line := scanner.Text()
-
-		// Parse FUNCTION header
-		if strings.HasPrefix(line, "FUNCTION") {
-			fn.Name = p.extractFunctionName(line)
-			continue
-		}
-
-		// Parse "Defined:" line
-		if strings.Contains(line, "Defined:") {
-			fn.Defined, fn.StartLine = p.parseFunctionDefinition(line)
-			continue
-		}
-
-		// Parse "Called N times" line
-		if strings.HasPrefix(line, "Called") {
-			fn.Count = p.parseCalledCount(line)
-			continue
-		}
-
-		// Parse "Total time:" line
-		if strings.HasPrefix(line, "Total time:") {
-			fn.TotalTime = p.parseFunctionTime(line)
-			continue
-		}
-
-		// Parse " Self time:" line
-		if strings.Contains(line, "Self time:") {
-			fn.SelfTime = p.parseFunctionTime(line)
-			continue
-		}
-
-		// Skip header line
-		if strings.Contains(line, "count  total (s)   self (s)") {
-			inLines = true
-			continue
-		}
-
-		// Parse line execution data
-		if inLines && strings.TrimSpace(line) != "" {
-			lineNum++
-			lineData, err := p.parseLineData(line, lineNum)
-			if err == nil && lineData != nil {
-				fn.Lines = append(fn.Lines, *lineData)
-			}
-		}
-	}
-
-	if err := scanner.Err(); err != nil {
-		return nil, err
-	}
-
-	return fn, nil
 }
 
 // extractFunctionName extracts the function name from a FUNCTION line

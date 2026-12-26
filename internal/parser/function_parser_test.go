@@ -1,7 +1,6 @@
 package parser
 
 import (
-	"strings"
 	"testing"
 	"time"
 )
@@ -17,14 +16,15 @@ count  total (s)   self (s)
     2              0.000020   return 42`
 
 	parser := NewParser()
-	fn, err := parser.parseFunction(strings.NewReader(input))
+	profile, err := parser.ParseString(input)
 
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
 	}
-	if fn == nil {
-		t.Fatal("Expected function to be non-nil")
+	if len(profile.Functions) != 1 {
+		t.Fatalf("Expected 1 function, got %d", len(profile.Functions))
 	}
+	fn := profile.Functions[0]
 	if fn.Name != "SimpleFunc()" {
 		t.Errorf("Expected name SimpleFunc(), got %s", fn.Name)
 	}
@@ -53,11 +53,15 @@ count  total (s)   self (s)
     1              0.000005   return 1`
 
 	parser := NewParser()
-	fn, err := parser.parseFunction(strings.NewReader(input))
+	profile, err := parser.ParseString(input)
 
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
 	}
+	if len(profile.Functions) != 1 {
+		t.Fatalf("Expected 1 function, got %d", len(profile.Functions))
+	}
+	fn := profile.Functions[0]
 	if fn.Name != "obj.dictFunc()" {
 		t.Errorf("Expected name obj.dictFunc(), got %s", fn.Name)
 	}

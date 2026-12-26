@@ -1,9 +1,6 @@
 package parser
 
-import (
-	"strings"
-	"testing"
-)
+import "testing"
 
 func TestParser_ParseScriptHeader(t *testing.T) {
 	input := `SCRIPT  /path/to/script.vim
@@ -12,11 +9,12 @@ Total time:   0.000100
  Self time:   0.000080`
 
 	parser := NewParser()
-	script, err := parser.parseScriptHeader(strings.NewReader(input))
+	profile, err := parser.ParseString(input)
 
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
 	}
+	script := profile.Scripts["/path/to/script.vim"]
 	if script == nil {
 		t.Fatal("Expected script to be non-nil")
 	}
@@ -32,10 +30,14 @@ Total time:   0.000500
  Self time:   0.000400`
 
 	parser := NewParser()
-	script, err := parser.parseScriptHeader(strings.NewReader(input))
+	profile, err := parser.ParseString(input)
 
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
+	}
+	script := profile.Scripts["/path/to/script.vim"]
+	if script == nil {
+		t.Fatal("Expected script to be non-nil")
 	}
 	if script.Path != "/path/to/script.vim" {
 		t.Errorf("Expected path /path/to/script.vim, got %s", script.Path)
