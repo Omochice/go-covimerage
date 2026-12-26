@@ -438,7 +438,7 @@ func (p *Parser) ParseFile(path string) (*Profile, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	return p.Parse(file)
 }

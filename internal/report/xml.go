@@ -2,6 +2,7 @@ package report
 
 import (
 	"encoding/xml"
+	"errors"
 	"io"
 	"os"
 	"sort"
@@ -149,19 +150,21 @@ func (r *XMLReporter) Generate(writer io.Writer) error {
 	cov.Packages = append(cov.Packages, pkg)
 
 	// Write XML with declaration
-	writer.Write([]byte(xml.Header))
+	if _, err := writer.Write([]byte(xml.Header)); err != nil {
+		return err
+	}
 	encoder := xml.NewEncoder(writer)
 	encoder.Indent("", "  ")
 	return encoder.Encode(cov)
 }
 
 // WriteToFile writes the XML report to a file
-func (r *XMLReporter) WriteToFile(path string) error {
+func (r *XMLReporter) WriteToFile(path string) (err error) {
 	file, err := os.Create(path)
 	if err != nil {
 		return err
 	}
-	defer file.Close()
+	defer func() { err = errors.Join(err, file.Close()) }()
 
 	return r.Generate(file)
 }

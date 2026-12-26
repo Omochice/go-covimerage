@@ -10,7 +10,7 @@ func TestParser_Parse_SimpleProfile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to open test file: %v", err)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	parser := NewParser()
 	profile, err := parser.Parse(file)
