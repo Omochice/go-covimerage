@@ -165,124 +165,48 @@ func (p *Parser) Parse(reader io.Reader) (*Profile, error) {
 		Functions: make([]*Function, 0),
 	}
 
-	scanner := bufio.NewScanner(reader)
-	var currentScript *Script
-	var currentFunction *Function
-	var inScriptLines bool
-	var inFunctionLines bool
-	scriptLineNum := 0
-	functionLineNum := 0
+	var script *Script
+	var function *Function
+	inTable := false
+	lineNumber := 0
 
+	scanner := bufio.NewScanner(reader)
 	for scanner.Scan() {
 		line := scanner.Text()
 
-		// Check for SCRIPT section
-		if strings.HasPrefix(line, "SCRIPT") {
-			// Save previous script if exists
-			if currentScript != nil {
-				profile.Scripts[currentScript.Path] = currentScript
+		switch {
+		case inTable && line == "":
+			// A blank source line is printed as padding, so only the end of a section is truly empty.
+			script, function, inTable = nil, nil, false
+		case inTable:
+			lineNumber++
+			row := p.parseLineData(line, lineNumber)
+			if function != nil {
+				function.Lines = append(function.Lines, *row)
+			} else {
+				script.Lines[lineNumber] = row
 			}
-
-			// Start new script
-			currentScript = &Script{
+		case strings.HasPrefix(line, "SCRIPT  "):
+			script = &Script{
 				Path:      p.extractScriptPath(line),
 				Lines:     make(map[int]*Line),
 				Functions: make(map[string]*Function),
 			}
-			inScriptLines = false
-			inFunctionLines = false
-			scriptLineNum = 0
-			continue
-		}
-
-		// Check for FUNCTION section
-		if strings.HasPrefix(line, "FUNCTION") {
-			// Save previous function if exists
-			if currentFunction != nil {
-				profile.Functions = append(profile.Functions, currentFunction)
-			}
-
-			// Start new function
-			currentFunction = &Function{
+			profile.Scripts[script.Path] = script
+		case strings.HasPrefix(line, "FUNCTION  "):
+			function = &Function{
 				Name:  p.extractFunctionName(line),
 				Lines: make([]Line, 0),
 			}
-			inScriptLines = false
-			inFunctionLines = false
-			functionLineNum = 0
+			profile.Functions = append(profile.Functions, function)
+		case script == nil && function == nil:
 			continue
+		case isTableHeader(line):
+			inTable = true
+			lineNumber = 0
+		case function != nil:
+			p.parseFunctionMetadata(function, line)
 		}
-
-		// Process SCRIPT section
-		if currentScript != nil && currentFunction == nil {
-			// Skip metadata lines
-			if strings.HasPrefix(line, "Sourced") ||
-				strings.HasPrefix(line, "Total time:") ||
-				strings.Contains(line, "Self time:") {
-				continue
-			}
-
-			// Check for line data header
-			if isTableHeader(line) {
-				inScriptLines = true
-				continue
-			}
-
-			// Parse script lines
-			if inScriptLines && strings.TrimSpace(line) != "" {
-				scriptLineNum++
-				currentScript.Lines[scriptLineNum] = p.parseLineData(line, scriptLineNum)
-			}
-		}
-
-		// Process FUNCTION section
-		if currentFunction != nil {
-			// Parse "Defined:" line
-			if strings.Contains(line, "Defined:") {
-				currentFunction.Defined, currentFunction.StartLine = p.parseFunctionDefinition(line)
-				continue
-			}
-
-			// Parse "Called N times" line
-			if strings.HasPrefix(line, "Called") {
-				currentFunction.Count = p.parseCalledCount(line)
-				continue
-			}
-
-			// Parse "Total time:" line
-			if strings.HasPrefix(line, "Total time:") {
-				currentFunction.TotalTime = p.parseFunctionTime(line)
-				continue
-			}
-
-			// Parse " Self time:" line
-			if strings.Contains(line, "Self time:") {
-				currentFunction.SelfTime = p.parseFunctionTime(line)
-				continue
-			}
-
-			// Check for line data header
-			if isTableHeader(line) {
-				inFunctionLines = true
-				continue
-			}
-
-			// Parse function lines
-			if inFunctionLines && strings.TrimSpace(line) != "" {
-				functionLineNum++
-				currentFunction.Lines = append(currentFunction.Lines, *p.parseLineData(line, functionLineNum))
-			}
-		}
-	}
-
-	// Save last script
-	if currentScript != nil {
-		profile.Scripts[currentScript.Path] = currentScript
-	}
-
-	// Save last function
-	if currentFunction != nil {
-		profile.Functions = append(profile.Functions, currentFunction)
 	}
 
 	if err := scanner.Err(); err != nil {
@@ -290,6 +214,20 @@ func (p *Parser) Parse(reader io.Reader) (*Profile, error) {
 	}
 
 	return profile, nil
+}
+
+// parseFunctionMetadata parses a line between a FUNCTION line and its table
+func (p *Parser) parseFunctionMetadata(function *Function, line string) {
+	switch metadata := strings.TrimSpace(line); {
+	case strings.HasPrefix(metadata, "Defined:"):
+		function.Defined, function.StartLine = p.parseFunctionDefinition(metadata)
+	case strings.HasPrefix(metadata, "Called"):
+		function.Count = p.parseCalledCount(metadata)
+	case strings.HasPrefix(metadata, "Total time:"):
+		function.TotalTime = p.parseFunctionTime(metadata)
+	case strings.HasPrefix(metadata, "Self time:"):
+		function.SelfTime = p.parseFunctionTime(metadata)
+	}
 }
 
 // ParseFile parses a Vim profile from a file
