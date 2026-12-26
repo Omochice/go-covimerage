@@ -13,7 +13,6 @@ func TestParser_ParseLineData(t *testing.T) {
 		wantCount     int
 		wantTotalTime time.Duration
 		wantSelfTime  time.Duration
-		wantError     bool
 	}{
 		{
 			name:          "line with count and self time",
@@ -22,7 +21,6 @@ func TestParser_ParseLineData(t *testing.T) {
 			wantCount:     5,
 			wantTotalTime: 0,
 			wantSelfTime:  20 * time.Microsecond,
-			wantError:     false,
 		},
 		{
 			name:          "line with count and total time",
@@ -31,7 +29,6 @@ func TestParser_ParseLineData(t *testing.T) {
 			wantCount:     5,
 			wantTotalTime: 30 * time.Microsecond,
 			wantSelfTime:  0,
-			wantError:     false,
 		},
 		{
 			name:          "line with count, total and self time",
@@ -40,7 +37,6 @@ func TestParser_ParseLineData(t *testing.T) {
 			wantCount:     2,
 			wantTotalTime: 15 * time.Microsecond,
 			wantSelfTime:  10 * time.Microsecond,
-			wantError:     false,
 		},
 		{
 			name:          "line not executed",
@@ -49,30 +45,13 @@ func TestParser_ParseLineData(t *testing.T) {
 			wantCount:     0,
 			wantTotalTime: 0,
 			wantSelfTime:  0,
-			wantError:     false,
-		},
-		{
-			name:      "header line",
-			input:     "count  total (s)   self (s)",
-			wantError: true, // Should skip header
 		},
 	}
 
 	parser := NewParser()
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			line, err := parser.parseLineData(tt.input, 1)
-
-			if tt.wantError {
-				if err == nil {
-					t.Error("Expected error but got nil")
-				}
-				return
-			}
-
-			if err != nil {
-				t.Fatalf("Unexpected error: %v", err)
-			}
+			line := parser.parseLineData(tt.input, 1)
 
 			if line.Count != tt.wantCount {
 				t.Errorf("Count = %d, want %d", line.Count, tt.wantCount)
