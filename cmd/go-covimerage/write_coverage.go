@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"os"
 
 	"github.com/omochice/go-covimerage/internal/coverage"
 	"github.com/omochice/go-covimerage/internal/parser"
@@ -40,6 +41,9 @@ func writeCoverageCommand(args []string) error {
 	coverageData, err := merger.Merge()
 	if err != nil {
 		return fmt.Errorf("failed to merge profiles: %w", err)
+	}
+	for _, name := range merger.UnmappedFunctions() {
+		fmt.Fprintf(os.Stderr, "Warning: %s does not match its script, so its lines are not counted as executed\n", name)
 	}
 
 	// Write coverage data
