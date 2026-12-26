@@ -95,3 +95,15 @@ func TestParser_ParseFile_IgnoresSortedFunctionTables(t *testing.T) {
 		}
 	})
 }
+
+func TestParser_ParseFile_ResolvesWhereFunctionIsDefined(t *testing.T) {
+	forEachCurrentProfile(t, func(t *testing.T, profile *Profile) {
+		fn := functionNamed(t, profile, "_choose()")
+		if fn.Defined != currentScript {
+			t.Errorf("Defined = %q, want %q", fn.Defined, currentScript)
+		}
+		if fn.StartLine != 8 {
+			t.Errorf("StartLine = %d, want 8", fn.StartLine)
+		}
+	})
+}
