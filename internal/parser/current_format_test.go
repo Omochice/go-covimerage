@@ -58,3 +58,40 @@ func TestParser_ParseFile_ReadsCountsOfFunctionLines(t *testing.T) {
 		}
 	})
 }
+
+func TestParser_ParseFile_KeepsScriptLinesAlignedWithSource(t *testing.T) {
+	source := readSourceLines(t)
+	forEachCurrentProfile(t, func(t *testing.T, profile *Profile) {
+		script := profile.Scripts[currentScript]
+		if script == nil {
+			t.Fatal("Expected script to exist")
+		}
+		if len(script.Lines) != len(source) {
+			t.Fatalf("Expected %d lines, got %d", len(source), len(script.Lines))
+		}
+		for i, want := range source {
+			if got := script.Lines[i+1].Source; got != strings.TrimSpace(want) {
+				t.Errorf("Line %d: source = %q, want %q", i+1, got, want)
+			}
+		}
+	})
+}
+
+func TestParser_ParseFile_ReadsCountsWiderThanTheirColumn(t *testing.T) {
+	forEachCurrentProfile(t, func(t *testing.T, profile *Profile) {
+		if got := profile.Scripts[currentScript].Lines[31].Count; got != 100001 {
+			t.Errorf("Expected count 100001, got %d", got)
+		}
+	})
+}
+
+func TestParser_ParseFile_IgnoresSortedFunctionTables(t *testing.T) {
+	forEachCurrentProfile(t, func(t *testing.T, profile *Profile) {
+		if len(profile.Functions) != 2 {
+			t.Errorf("Expected 2 functions, got %d", len(profile.Functions))
+		}
+		if got := len(functionNamed(t, profile, "_choose()").Lines); got != 7 {
+			t.Errorf("Expected 7 lines, got %d", got)
+		}
+	})
+}
