@@ -35,8 +35,7 @@ make build
 
 ```vim
 :profile start profile.txt
-:profile file */path/to/*.vim
-:profile func *
+:profile! file */path/to/*.vim
 " Run your tests here
 :qall!
 ```
@@ -48,6 +47,12 @@ go-covimerage write-coverage profile.txt
 ```
 
 This creates a `.coverage` file containing coverage information.
+
+3. Generate a Cobertura XML report:
+
+```bash
+go-covimerage xml
+```
 
 ### Commands
 
@@ -72,6 +77,30 @@ go-covimerage write-coverage --append profile.txt
 **Options:**
 - `--data-file` - Output file path (default: `.coverage`)
 - `--append` - Append to existing coverage data
+
+#### xml
+
+Write a Cobertura XML report from coverage data.
+Files below the working directory are named relative to it, so run the command at the root of your repository.
+
+```bash
+# Read .coverage and write coverage.xml
+go-covimerage xml
+
+# Custom files
+go-covimerage xml --data-file=my-coverage.json --output=report.xml
+```
+
+**Options:**
+- `--data-file` - Coverage data file to read (default: `.coverage`)
+- `--output` - Output file path (default: `coverage.xml`)
+
+### Counted Lines
+
+Every line counts as executable except blank lines, comments and block ends such as `endif`.
+A continued line shares the hits of the statement it belongs to.
+
+The body of a heredoc (`let x =<< END`) is reported as not executed, because Vim and Neovim do not record counts for it.
 
 ## Development
 
@@ -119,12 +148,11 @@ go-covimerage/
 - ✅ JSON coverage writer
 - ✅ Text report generator
 - ✅ XML (Cobertura) report generator
-- ✅ CLI with `write-coverage` command
+- ✅ CLI with `write-coverage` and `xml` commands
 
 **Future Work:**
 - ⏳ `run` command (wrap Vim execution with profiling)
 - ⏳ `report` command (generate text reports from coverage data)
-- ⏳ `xml` command (generate XML reports from coverage data)
 - ⏳ Configuration file support
 - ⏳ Advanced filtering and source mapping
 
