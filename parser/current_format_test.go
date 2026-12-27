@@ -9,8 +9,8 @@ import (
 const currentScript = "/home/user/project/autoload/current.vim"
 
 var currentFixtures = []string{
-	"../../testdata/fixtures/vim-9.2.profile",
-	"../../testdata/fixtures/nvim-0.13.profile",
+	"../testdata/fixtures/vim-9.2.profile",
+	"../testdata/fixtures/nvim-0.13.profile",
 }
 
 func forEachCurrentProfile(t *testing.T, test func(t *testing.T, profile *Profile)) {
@@ -29,7 +29,7 @@ func forEachCurrentProfile(t *testing.T, test func(t *testing.T, profile *Profil
 
 func readSourceLines(t *testing.T) []string {
 	t.Helper()
-	content, err := os.ReadFile("../../testdata/fixtures/current.vim")
+	content, err := os.ReadFile("../testdata/fixtures/current.vim")
 	if err != nil {
 		t.Fatalf("Failed to read script: %v", err)
 	}

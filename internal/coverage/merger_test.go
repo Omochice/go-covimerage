@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/omochice/go-covimerage/internal/parser"
+	"github.com/omochice/go-covimerage/parser"
 )
 
 const (

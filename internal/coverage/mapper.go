@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/omochice/go-covimerage/internal/parser"
+	"github.com/omochice/go-covimerage/parser"
 )
 
 var (

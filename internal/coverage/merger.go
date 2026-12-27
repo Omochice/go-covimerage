@@ -3,7 +3,7 @@ package coverage
 import (
 	"strings"
 
-	"github.com/omochice/go-covimerage/internal/parser"
+	"github.com/omochice/go-covimerage/parser"
 )
 
 // Merger merges multiple profiles into coverage data

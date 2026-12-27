@@ -6,7 +6,7 @@ import (
 )
 
 func TestParser_Parse_SimpleProfile(t *testing.T) {
-	file, err := os.Open("../../testdata/fixtures/simple.profile")
+	file, err := os.Open("../testdata/fixtures/simple.profile")
 	if err != nil {
 		t.Fatalf("Failed to open test file: %v", err)
 	}
@@ -53,7 +53,7 @@ func TestParser_Parse_SimpleProfile(t *testing.T) {
 
 func TestParser_ParseFile(t *testing.T) {
 	parser := NewParser()
-	profile, err := parser.ParseFile("../../testdata/fixtures/simple.profile")
+	profile, err := parser.ParseFile("../testdata/fixtures/simple.profile")
 
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)

@@ -6,7 +6,7 @@ import (
 	"os"
 
 	"github.com/omochice/go-covimerage/internal/coverage"
-	"github.com/omochice/go-covimerage/internal/parser"
+	"github.com/omochice/go-covimerage/parser"
 )
 
 // writeCoverageCommand implements the write-coverage command
