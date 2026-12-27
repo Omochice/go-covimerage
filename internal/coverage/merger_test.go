@@ -4,9 +4,10 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
-	"github.com/omochice/go-covimerage/internal/parser"
+	"github.com/omochice/go-covimerage/parser"
 )
 
 const (
@@ -18,7 +19,7 @@ const (
 func parseFixture(t *testing.T, path string) *parser.Profile {
 	t.Helper()
 	t.Setenv("HOME", "/home/user")
-	profile, err := parser.NewParser().ParseFile(path)
+	profile, err := parser.ParseFile(path)
 	if err != nil {
 		t.Fatalf("Failed to parse %s: %v", path, err)
 	}
@@ -27,7 +28,7 @@ func parseFixture(t *testing.T, path string) *parser.Profile {
 
 func parseProfile(t *testing.T, content string) *parser.Profile {
 	t.Helper()
-	profile, err := parser.NewParser().ParseString(content)
+	profile, err := parser.Parse(strings.NewReader(content))
 	if err != nil {
 		t.Fatalf("Failed to parse profile: %v", err)
 	}

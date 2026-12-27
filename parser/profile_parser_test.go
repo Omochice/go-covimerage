@@ -2,18 +2,18 @@ package parser
 
 import (
 	"os"
+	"strings"
 	"testing"
 )
 
-func TestParser_Parse_SimpleProfile(t *testing.T) {
-	file, err := os.Open("../../testdata/fixtures/simple.profile")
+func TestParse_SimpleProfile(t *testing.T) {
+	file, err := os.Open("../testdata/fixtures/simple.profile")
 	if err != nil {
 		t.Fatalf("Failed to open test file: %v", err)
 	}
 	defer func() { _ = file.Close() }()
 
-	parser := NewParser()
-	profile, err := parser.Parse(file)
+	profile, err := Parse(file)
 
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
@@ -51,9 +51,8 @@ func TestParser_Parse_SimpleProfile(t *testing.T) {
 	}
 }
 
-func TestParser_ParseFile(t *testing.T) {
-	parser := NewParser()
-	profile, err := parser.ParseFile("../../testdata/fixtures/simple.profile")
+func TestParseFile(t *testing.T) {
+	profile, err := ParseFile("../testdata/fixtures/simple.profile")
 
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
@@ -67,16 +66,15 @@ func TestParser_ParseFile(t *testing.T) {
 	}
 }
 
-func TestParser_ParseFile_NonExistent(t *testing.T) {
-	parser := NewParser()
-	_, err := parser.ParseFile("nonexistent.profile")
+func TestParseFile_NonExistent(t *testing.T) {
+	_, err := ParseFile("nonexistent.profile")
 
 	if err == nil {
 		t.Error("Expected error for non-existent file")
 	}
 }
 
-func TestParser_Parse_MultipleScripts(t *testing.T) {
+func TestParse_MultipleScripts(t *testing.T) {
 	// Test with profile containing multiple scripts
 	input := `SCRIPT  /path/to/first.vim
 Sourced 1 time
@@ -94,8 +92,7 @@ Total time:   0.000020
 count  total (s)   self (s)
     1              0.000010 let g:y = 2`
 
-	parser := NewParser()
-	profile, err := parser.ParseString(input)
+	profile, err := Parse(strings.NewReader(input))
 
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)

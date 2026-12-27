@@ -91,7 +91,7 @@
             };
           };
         };
-        go-covimerage = pkgs.buildGoModule {
+        go-covimerage = pkgs.buildGoLatestModule {
           pname = "go-covimerage";
           version = "0.1.0";
           src = self;
@@ -122,7 +122,7 @@
             zizmor
           ];
           go = [
-            pkgs.go
+            pkgs.go_latest
             pkgs.golangci-lint
           ];
           # keep-sorted end

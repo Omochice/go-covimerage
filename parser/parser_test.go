@@ -1,15 +1,17 @@
 package parser
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
-func TestParser_ParseScriptHeader(t *testing.T) {
+func TestParseScriptHeader(t *testing.T) {
 	input := `SCRIPT  /path/to/script.vim
 Sourced 1 time
 Total time:   0.000100
  Self time:   0.000080`
 
-	parser := NewParser()
-	profile, err := parser.ParseString(input)
+	profile, err := Parse(strings.NewReader(input))
 
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
@@ -23,14 +25,13 @@ Total time:   0.000100
 	}
 }
 
-func TestParser_ParseScriptHeader_MultipleSourced(t *testing.T) {
+func TestParseScriptHeader_MultipleSourced(t *testing.T) {
 	input := `SCRIPT  /path/to/script.vim
 Sourced 5 times
 Total time:   0.000500
  Self time:   0.000400`
 
-	parser := NewParser()
-	profile, err := parser.ParseString(input)
+	profile, err := Parse(strings.NewReader(input))
 
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
@@ -44,7 +45,7 @@ Total time:   0.000500
 	}
 }
 
-func TestParser_ExtractScriptPath(t *testing.T) {
+func TestExtractScriptPath(t *testing.T) {
 	tests := []struct {
 		input    string
 		expected string
@@ -55,9 +56,8 @@ func TestParser_ExtractScriptPath(t *testing.T) {
 		{"SCRIPT  /path with space/script.vim", "/path with space/script.vim"},
 	}
 
-	parser := NewParser()
 	for _, tt := range tests {
-		result := parser.extractScriptPath(tt.input)
+		result := extractScriptPath(tt.input)
 		if result != tt.expected {
 			t.Errorf("extractScriptPath(%q) = %q, want %q", tt.input, result, tt.expected)
 		}

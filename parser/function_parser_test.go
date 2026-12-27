@@ -1,11 +1,12 @@
 package parser
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
 
-func TestParser_ParseFunction(t *testing.T) {
+func TestParseFunction(t *testing.T) {
 	input := `FUNCTION  SimpleFunc()
 Called 2 times
 Total time:   0.000050
@@ -15,8 +16,7 @@ count  total (s)   self (s)
     2              0.000020   echo "hello"
     2              0.000020   return 42`
 
-	parser := NewParser()
-	profile, err := parser.ParseString(input)
+	profile, err := Parse(strings.NewReader(input))
 
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
@@ -42,7 +42,7 @@ count  total (s)   self (s)
 	}
 }
 
-func TestParser_ParseFunction_DictFunction(t *testing.T) {
+func TestParseFunction_DictFunction(t *testing.T) {
 	input := `FUNCTION  obj.dictFunc()
     Defined: /path/to/script.vim line 10
 Called 1 time
@@ -52,8 +52,7 @@ Total time:   0.000010
 count  total (s)   self (s)
     1              0.000005   return 1`
 
-	parser := NewParser()
-	profile, err := parser.ParseString(input)
+	profile, err := Parse(strings.NewReader(input))
 
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
@@ -73,7 +72,7 @@ count  total (s)   self (s)
 	}
 }
 
-func TestParser_ExtractFunctionName(t *testing.T) {
+func TestExtractFunctionName(t *testing.T) {
 	tests := []struct {
 		input    string
 		expected string
@@ -84,16 +83,15 @@ func TestParser_ExtractFunctionName(t *testing.T) {
 		{"FUNCTION  obj.dictFunc()", "obj.dictFunc()"},
 	}
 
-	parser := NewParser()
 	for _, tt := range tests {
-		result := parser.extractFunctionName(tt.input)
+		result := extractFunctionName(tt.input)
 		if result != tt.expected {
 			t.Errorf("extractFunctionName(%q) = %q, want %q", tt.input, result, tt.expected)
 		}
 	}
 }
 
-func TestParser_ParseFunctionDefinition(t *testing.T) {
+func TestParseFunctionDefinition(t *testing.T) {
 	tests := []struct {
 		input         string
 		wantPath      string
@@ -121,10 +119,9 @@ func TestParser_ParseFunctionDefinition(t *testing.T) {
 		},
 	}
 
-	parser := NewParser()
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
-			path, line := parser.parseFunctionDefinition(tt.input)
+			path, line := parseFunctionDefinition(tt.input)
 			if path != tt.wantPath {
 				t.Errorf("path = %q, want %q", path, tt.wantPath)
 			}
@@ -135,7 +132,7 @@ func TestParser_ParseFunctionDefinition(t *testing.T) {
 	}
 }
 
-func TestParser_ParseCalledCount(t *testing.T) {
+func TestParseCalledCount(t *testing.T) {
 	tests := []struct {
 		input string
 		want  int
@@ -145,10 +142,9 @@ func TestParser_ParseCalledCount(t *testing.T) {
 		{"Called 100 times", 100},
 	}
 
-	parser := NewParser()
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
-			result := parser.parseCalledCount(tt.input)
+			result := parseCalledCount(tt.input)
 			if result != tt.want {
 				t.Errorf("parseCalledCount(%q) = %d, want %d", tt.input, result, tt.want)
 			}
