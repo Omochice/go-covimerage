@@ -16,7 +16,6 @@ type Function struct {
 	Name      string        // Function name
 	Defined   string        // File where defined
 	StartLine int           // Starting line number
-	EndLine   int           // Ending line number
 	Count     int           // Call count
 	TotalTime time.Duration // Total execution time
 	SelfTime  time.Duration // Self execution time
@@ -25,9 +24,8 @@ type Function struct {
 
 // Script represents a Vim script file with coverage data
 type Script struct {
-	Path      string               // Absolute path to the script
-	Lines     map[int]*Line        // Line number -> Line data
-	Functions map[string]*Function // Function name -> Function data
+	Path  string // Absolute path to the script
+	Lines []Line // Line-level execution data
 }
 
 // Profile represents parsed Vim profile output

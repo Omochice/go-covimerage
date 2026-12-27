@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-func TestParser_ParseLineData(t *testing.T) {
+func TestParseLineData(t *testing.T) {
 	tests := []struct {
 		name          string
 		input         string
@@ -48,10 +48,9 @@ func TestParser_ParseLineData(t *testing.T) {
 		},
 	}
 
-	parser := NewParser()
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			line := parser.parseLineData(tt.input, 1)
+			line := parseLineData(tt.input, 1)
 
 			if line.Count != tt.wantCount {
 				t.Errorf("Count = %d, want %d", line.Count, tt.wantCount)
@@ -66,7 +65,7 @@ func TestParser_ParseLineData(t *testing.T) {
 	}
 }
 
-func TestParser_ParseTime(t *testing.T) {
+func TestParseTime(t *testing.T) {
 	tests := []struct {
 		input string
 		want  time.Duration
@@ -79,10 +78,9 @@ func TestParser_ParseTime(t *testing.T) {
 		{"", 0},
 	}
 
-	parser := NewParser()
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
-			result := parser.parseTime(tt.input)
+			result := parseTime(tt.input)
 			if result != tt.want {
 				t.Errorf("parseTime(%q) = %v, want %v", tt.input, result, tt.want)
 			}
@@ -90,7 +88,7 @@ func TestParser_ParseTime(t *testing.T) {
 	}
 }
 
-func TestParser_ParseCount(t *testing.T) {
+func TestParseCount(t *testing.T) {
 	tests := []struct {
 		input string
 		want  int
@@ -102,10 +100,9 @@ func TestParser_ParseCount(t *testing.T) {
 		{"   ", 0},
 	}
 
-	parser := NewParser()
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
-			result := parser.parseCount(tt.input)
+			result := parseCount(tt.input)
 			if result != tt.want {
 				t.Errorf("parseCount(%q) = %d, want %d", tt.input, result, tt.want)
 			}

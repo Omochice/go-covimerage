@@ -37,7 +37,6 @@ func TestFunction_New(t *testing.T) {
 		Name:      "TestFunc",
 		Defined:   "/path/to/test.vim",
 		StartLine: 10,
-		EndLine:   12,
 		Count:     2,
 		TotalTime: 100 * time.Microsecond,
 		SelfTime:  50 * time.Microsecond,
@@ -57,23 +56,18 @@ func TestFunction_New(t *testing.T) {
 
 func TestScript_New(t *testing.T) {
 	script := &Script{
-		Path:      "/path/to/script.vim",
-		Lines:     make(map[int]*Line),
-		Functions: make(map[string]*Function),
+		Path: "/path/to/script.vim",
+		Lines: []Line{
+			{Number: 1, Count: 5},
+			{Number: 2, Count: 3},
+		},
 	}
-
-	script.Lines[1] = &Line{Number: 1, Count: 5}
-	script.Lines[2] = &Line{Number: 2, Count: 3}
-	script.Functions["TestFunc"] = &Function{Name: "TestFunc"}
 
 	if script.Path != "/path/to/script.vim" {
 		t.Errorf("Expected Path to be /path/to/script.vim, got %s", script.Path)
 	}
 	if len(script.Lines) != 2 {
 		t.Errorf("Expected 2 lines, got %d", len(script.Lines))
-	}
-	if len(script.Functions) != 1 {
-		t.Errorf("Expected 1 function, got %d", len(script.Functions))
 	}
 }
 

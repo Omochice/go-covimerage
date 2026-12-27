@@ -21,7 +21,7 @@ func isExecutable(source string) bool {
 
 // scriptMapper collects execution counts on the lines of one script
 type scriptMapper struct {
-	lines  map[int]*parser.Line
+	lines  []parser.Line
 	heads  map[int]int // Line number -> first line of the statement it belongs to
 	counts map[int]int // First line of a statement -> execution count
 }
@@ -33,8 +33,8 @@ func newScriptMapper(script *parser.Script) *scriptMapper {
 		counts: make(map[int]int, len(script.Lines)),
 	}
 
-	for number := 1; number <= len(m.lines); number++ {
-		line := m.lines[number]
+	for _, line := range m.lines {
+		number := line.Number
 		if number > 1 && continuationPattern.MatchString(line.Source) {
 			m.heads[number] = m.heads[number-1]
 			continue
@@ -46,6 +46,11 @@ func newScriptMapper(script *parser.Script) *scriptMapper {
 	return m
 }
 
+// source returns the text of a line by its number, which starts at 1
+func (m *scriptMapper) source(number int) string {
+	return m.lines[number-1].Source
+}
+
 // addFunction adds the counts of a function defined in the script.
 // It returns false and adds nothing when the script does not contain the lines of the function, as for one defined by :execute.
 func (m *scriptMapper) addFunction(function *parser.Function) bool {
@@ -54,7 +59,7 @@ func (m *scriptMapper) addFunction(function *parser.Function) bool {
 	number := function.StartLine
 	for _, line := range function.Lines {
 		number = m.nextStatement(number)
-		if number == 0 || !isSameStatement(m.lines[number].Source, line.Source) {
+		if number == 0 || !isSameStatement(m.source(number), line.Source) {
 			return false
 		}
 		counts[number] = line.Count
@@ -87,10 +92,10 @@ func isSameStatement(head, joined string) bool {
 // hits returns the execution count of every executable line
 func (m *scriptMapper) hits() map[int]int {
 	hits := make(map[int]int)
-	for number, line := range m.lines {
-		head := m.heads[number]
-		if isExecutable(line.Source) && isExecutable(m.lines[head].Source) {
-			hits[number] = m.counts[head]
+	for _, line := range m.lines {
+		head := m.heads[line.Number]
+		if isExecutable(line.Source) && isExecutable(m.source(head)) {
+			hits[line.Number] = m.counts[head]
 		}
 	}
 	return hits

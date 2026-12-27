@@ -11,20 +11,8 @@ import (
 	"time"
 )
 
-// Parser parses Vim profile output files
-type Parser struct {
-	profiles []*Profile
-}
-
-// NewParser creates a new Parser instance
-func NewParser() *Parser {
-	return &Parser{
-		profiles: make([]*Profile, 0),
-	}
-}
-
 // extractScriptPath extracts the script path from a SCRIPT line
-func (p *Parser) extractScriptPath(line string) string {
+func extractScriptPath(line string) string {
 	return strings.TrimSpace(strings.TrimPrefix(line, "SCRIPT"))
 }
 
@@ -41,34 +29,34 @@ func isTableHeader(line string) bool {
 }
 
 // parseLineData parses a row of the execution table
-func (p *Parser) parseLineData(line string, lineNumber int) *Line {
+func parseLineData(line string, lineNumber int) Line {
 	match := countedLinePattern.FindStringSubmatch(line)
 	if match == nil {
-		return &Line{Number: lineNumber, Source: strings.TrimSpace(line)}
+		return Line{Number: lineNumber, Source: strings.TrimSpace(line)}
 	}
 
 	count, gap, first, second, source := match[1], match[2], match[3], match[4], match[5]
-	result := &Line{
+	result := Line{
 		Number: lineNumber,
-		Count:  p.parseCount(count),
+		Count:  parseCount(count),
 		Source: strings.TrimSpace(source),
 	}
 
 	switch {
 	case second != "":
-		result.TotalTime = p.parseTime(first)
-		result.SelfTime = p.parseTime(second)
+		result.TotalTime = parseTime(first)
+		result.SelfTime = parseTime(second)
 	case len(gap) <= maxTotalTimeGap:
-		result.TotalTime = p.parseTime(first)
+		result.TotalTime = parseTime(first)
 	default:
-		result.SelfTime = p.parseTime(first)
+		result.SelfTime = parseTime(first)
 	}
 
 	return result
 }
 
 // parseTime parses a time string in seconds to Duration
-func (p *Parser) parseTime(timeStr string) time.Duration {
+func parseTime(timeStr string) time.Duration {
 	if timeStr == "" {
 		return 0
 	}
@@ -84,7 +72,7 @@ func (p *Parser) parseTime(timeStr string) time.Duration {
 }
 
 // parseCount parses a count string to int
-func (p *Parser) parseCount(countStr string) int {
+func parseCount(countStr string) int {
 	countStr = strings.TrimSpace(countStr)
 	if countStr == "" {
 		return 0
@@ -99,7 +87,7 @@ func (p *Parser) parseCount(countStr string) int {
 }
 
 // extractFunctionName extracts the function name from a FUNCTION line
-func (p *Parser) extractFunctionName(line string) string {
+func extractFunctionName(line string) string {
 	// Format: "FUNCTION  FuncName()" or "FUNCTION FuncName()"
 	parts := strings.Fields(line)
 	if len(parts) >= 2 {
@@ -112,7 +100,7 @@ func (p *Parser) extractFunctionName(line string) string {
 var definitionPattern = regexp.MustCompile(`^(.*)(?::| line )(\d+)$`)
 
 // parseFunctionDefinition parses the "Defined:" line
-func (p *Parser) parseFunctionDefinition(line string) (string, int) {
+func parseFunctionDefinition(line string) (string, int) {
 	location := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "Defined:"))
 
 	match := definitionPattern.FindStringSubmatch(location)
@@ -145,7 +133,7 @@ func expandHome(path string) string {
 }
 
 // parseCalledCount parses the "Called N times" line
-func (p *Parser) parseCalledCount(line string) int {
+func parseCalledCount(line string) int {
 	// Format: "Called 2 times" or "Called 1 time"
 	fields := strings.Fields(line)
 	if len(fields) >= 2 {
@@ -157,7 +145,7 @@ func (p *Parser) parseCalledCount(line string) int {
 
 // parseFunctionTime parses time from "Total time:" or "Self time:" lines
 // Format: "Total time:   0.000050" or " Self time:   0.000040"
-func (p *Parser) parseFunctionTime(line string) time.Duration {
+func parseFunctionTime(line string) time.Duration {
 	// Remove prefix and get the time value
 	line = strings.TrimSpace(line)
 	if strings.HasPrefix(line, "Total time:") {
@@ -167,11 +155,11 @@ func (p *Parser) parseFunctionTime(line string) time.Duration {
 	}
 
 	timeStr := strings.TrimSpace(line)
-	return p.parseTime(timeStr)
+	return parseTime(timeStr)
 }
 
 // Parse parses a complete Vim profile from a reader
-func (p *Parser) Parse(reader io.Reader) (*Profile, error) {
+func Parse(reader io.Reader) (*Profile, error) {
 	profile := &Profile{
 		Scripts:   make(map[string]*Script),
 		Functions: make([]*Function, 0),
@@ -192,22 +180,21 @@ func (p *Parser) Parse(reader io.Reader) (*Profile, error) {
 			script, function, inTable = nil, nil, false
 		case inTable:
 			lineNumber++
-			row := p.parseLineData(line, lineNumber)
+			row := parseLineData(line, lineNumber)
 			if function != nil {
-				function.Lines = append(function.Lines, *row)
+				function.Lines = append(function.Lines, row)
 			} else {
-				script.Lines[lineNumber] = row
+				script.Lines = append(script.Lines, row)
 			}
 		case strings.HasPrefix(line, "SCRIPT  "):
 			script = &Script{
-				Path:      p.extractScriptPath(line),
-				Lines:     make(map[int]*Line),
-				Functions: make(map[string]*Function),
+				Path:  extractScriptPath(line),
+				Lines: make([]Line, 0),
 			}
 			profile.Scripts[script.Path] = script
 		case strings.HasPrefix(line, "FUNCTION  "):
 			function = &Function{
-				Name:  p.extractFunctionName(line),
+				Name:  extractFunctionName(line),
 				Lines: make([]Line, 0),
 			}
 			profile.Functions = append(profile.Functions, function)
@@ -217,7 +204,7 @@ func (p *Parser) Parse(reader io.Reader) (*Profile, error) {
 			inTable = true
 			lineNumber = 0
 		case function != nil:
-			p.parseFunctionMetadata(function, line)
+			parseFunctionMetadata(function, line)
 		}
 	}
 
@@ -229,32 +216,27 @@ func (p *Parser) Parse(reader io.Reader) (*Profile, error) {
 }
 
 // parseFunctionMetadata parses a line between a FUNCTION line and its table
-func (p *Parser) parseFunctionMetadata(function *Function, line string) {
+func parseFunctionMetadata(function *Function, line string) {
 	switch metadata := strings.TrimSpace(line); {
 	case strings.HasPrefix(metadata, "Defined:"):
-		path, startLine := p.parseFunctionDefinition(metadata)
+		path, startLine := parseFunctionDefinition(metadata)
 		function.Defined, function.StartLine = expandHome(path), startLine
 	case strings.HasPrefix(metadata, "Called"):
-		function.Count = p.parseCalledCount(metadata)
+		function.Count = parseCalledCount(metadata)
 	case strings.HasPrefix(metadata, "Total time:"):
-		function.TotalTime = p.parseFunctionTime(metadata)
+		function.TotalTime = parseFunctionTime(metadata)
 	case strings.HasPrefix(metadata, "Self time:"):
-		function.SelfTime = p.parseFunctionTime(metadata)
+		function.SelfTime = parseFunctionTime(metadata)
 	}
 }
 
 // ParseFile parses a Vim profile from a file
-func (p *Parser) ParseFile(path string) (*Profile, error) {
+func ParseFile(path string) (*Profile, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = file.Close() }()
 
-	return p.Parse(file)
-}
-
-// ParseString parses a Vim profile from a string
-func (p *Parser) ParseString(content string) (*Profile, error) {
-	return p.Parse(strings.NewReader(content))
+	return Parse(file)
 }

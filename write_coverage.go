@@ -26,10 +26,9 @@ func writeCoverageCommand(args []string) error {
 
 	// Parse all profile files
 	profiles := make([]*parser.Profile, 0, len(profileFiles))
-	p := parser.NewParser()
 
 	for _, profileFile := range profileFiles {
-		profile, err := p.ParseFile(profileFile)
+		profile, err := parser.ParseFile(profileFile)
 		if err != nil {
 			return fmt.Errorf("failed to parse %s: %w", profileFile, err)
 		}
