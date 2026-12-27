@@ -100,6 +100,7 @@
           ];
           src = self;
           vendorHash = null;
+          env.CGO_ENABLED = 0;
           meta.mainProgram = "go-covimerage";
         };
         golangci-lint-check = go-covimerage.overrideAttrs (previousAttrs: {
