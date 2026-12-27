@@ -5,7 +5,7 @@ import (
 	"os"
 )
 
-const version = "0.1.0"
+const version = "0.1.0" // x-release-please-version
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
