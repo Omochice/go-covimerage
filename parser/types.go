@@ -2,34 +2,37 @@ package parser
 
 import "time"
 
-// Line represents a single line in a Vim script with execution data
+// Line is one row of an execution table.
+// Count and both times are zero when the line did not run or the profile gives no value.
 type Line struct {
-	Number    int           // Line number (1-based)
-	Count     int           // Execution count
-	TotalTime time.Duration // Total execution time
-	SelfTime  time.Duration // Self execution time (excluding called functions)
+	Number    int // Position in the table, starting at 1
+	Count     int // Number of executions
+	TotalTime time.Duration
+	SelfTime  time.Duration // Time without the functions and scripts it called
 	Source    string        // Source text without surrounding whitespace
 }
 
-// Function represents a function definition in Vim script
+// Function is a FUNCTION section of a profile.
 type Function struct {
-	Name      string        // Function name
-	Defined   string        // File where defined
-	StartLine int           // Starting line number
-	Count     int           // Call count
-	TotalTime time.Duration // Total execution time
-	SelfTime  time.Duration // Self execution time
-	Lines     []Line        // Line-level execution data
+	Name      string // Name as printed in the profile, including the trailing "()"
+	Defined   string // Path of the script that defines the function, empty when the profile does not tell
+	StartLine int    // Line of the function statement in Defined, 0 when the profile does not tell
+	Count     int    // Number of calls
+	TotalTime time.Duration
+	SelfTime  time.Duration // Time without the functions and scripts it called
+	// Lines holds the body in order.
+	// Vim joins continuation lines into one, so StartLine + Number is not always the line in the script.
+	Lines []Line
 }
 
-// Script represents a Vim script file with coverage data
+// Script is a SCRIPT section of a profile.
 type Script struct {
-	Path  string // Absolute path to the script
-	Lines []Line // Line-level execution data
+	Path  string
+	Lines []Line // Every line of the script in order
 }
 
-// Profile represents parsed Vim profile output
+// Profile is the parsed output of the :profile command.
 type Profile struct {
-	Scripts   map[string]*Script // Path -> Script
-	Functions []*Function        // All functions (for mapping)
+	Scripts   map[string]*Script // Scripts by path
+	Functions []*Function        // Functions in the order of the profile
 }

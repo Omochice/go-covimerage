@@ -1,3 +1,4 @@
+// Package parser reads the output of the :profile command of Vim and Neovim.
 package parser
 
 import (
@@ -158,7 +159,9 @@ func parseFunctionTime(line string) time.Duration {
 	return parseTime(timeStr)
 }
 
-// Parse parses a complete Vim profile from a reader
+// Parse reads a profile.
+// Text that does not belong to a profile is skipped, so other input gives an empty Profile instead of an error.
+// It returns an error when reading fails or a line is longer than [bufio.MaxScanTokenSize].
 func Parse(reader io.Reader) (*Profile, error) {
 	profile := &Profile{
 		Scripts:   make(map[string]*Script),
@@ -230,7 +233,8 @@ func parseFunctionMetadata(function *Function, line string) {
 	}
 }
 
-// ParseFile parses a Vim profile from a file
+// ParseFile reads the profile at path as [Parse] does.
+// It also returns an error when the file cannot be opened.
 func ParseFile(path string) (*Profile, error) {
 	file, err := os.Open(path)
 	if err != nil {
