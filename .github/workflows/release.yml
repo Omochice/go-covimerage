@@ -39,6 +39,8 @@ jobs:
     environment: release
     permissions:
       contents: read
+    env:
+      BINARY: go-covimerage-${{ matrix.goos }}-${{ matrix.goarch }}
     strategy:
       matrix:
         include:
@@ -57,23 +59,23 @@ jobs:
       - uses: $/.github/actions/setup-nix
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build binary
+        env:
+          CGO_ENABLED: "0"
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: nix develop --command go build -o "${BINARY}" .
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app-token
         with:
           client-id: ${{ vars.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_PRIVATE_KEY }}
           permission-contents: write
-      - name: Build and upload binary
+      - name: Upload binary
         env:
-          CGO_ENABLED: "0"
-          GOOS: ${{ matrix.goos }}
-          GOARCH: ${{ matrix.goarch }}
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
-        run: |
-          binary="go-covimerage-${GOOS}-${GOARCH}"
-          nix develop --command go build -o "${binary}" .
-          gh release upload "${TAG_NAME}" "${binary}" --clobber
+        run: gh release upload "${TAG_NAME}" "${BINARY}" --clobber
 
   publish:
     needs:
