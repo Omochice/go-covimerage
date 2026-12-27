@@ -47,7 +47,7 @@
           in
           {
             projectRootFile = "flake.nix";
-            settings.global.excludes = [ ];
+            settings.global.excludes = [ "CHANGELOG.md" ];
             settings.formatter.rumdl-format.options = [
               "--config"
               (toString rumdlConfig)
@@ -93,9 +93,14 @@
         };
         go-covimerage = pkgs.buildGoLatestModule {
           pname = "go-covimerage";
-          version = "0.1.0";
+          version = pkgs.lib.pipe ./.github/release-please-manifest.json [
+            builtins.readFile
+            builtins.fromJSON
+            (pkgs.lib.getAttr ".")
+          ];
           src = self;
           vendorHash = null;
+          env.CGO_ENABLED = 0;
           meta.mainProgram = "go-covimerage";
         };
         golangci-lint-check = go-covimerage.overrideAttrs (previousAttrs: {
