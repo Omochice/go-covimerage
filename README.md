@@ -7,7 +7,7 @@ This is a reimplementation of [covimerage](https://github.com/Vimjas/covimerage)
 ## Installation
 
 ```bash
-go install github.com/omochice/go-covimerage/cmd/go-covimerage@latest
+go install github.com/omochice/go-covimerage@latest
 ```
 
 Or run it with Nix:

@@ -24,7 +24,7 @@ func readReport(t *testing.T, path string) report.Coverage {
 
 func fixture(t *testing.T, name string) string {
 	t.Helper()
-	path, err := filepath.Abs(filepath.Join("../../testdata/fixtures", name))
+	path, err := filepath.Abs(filepath.Join("testdata/fixtures", name))
 	if err != nil {
 		t.Fatalf("Failed to locate fixture: %v", err)
 	}
