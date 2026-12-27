@@ -18,6 +18,10 @@ spec:
     - coverage
     - nix
   labels:
+    - name: "autorelease: pending"
+      color: ededed
+    - name: "autorelease: tagged"
+      color: ededed
     - name: bug
       description: Something isn't working
       color: d73a4a
