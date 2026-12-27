@@ -1,33 +1,19 @@
 # go-covimerage
 
-Generate code coverage information for Vim scripts.
+Turn the `:profile` output of Vim and Neovim into code coverage of Vim scripts.
 
-This is a Go reimplementation of [covimerage](https://github.com/Vimjas/covimerage), providing a fast, standalone binary for coverage analysis of Vim script code.
-
-## Features
-
-- ✅ Parse Vim profile output (`:profile`)
-- ✅ Generate coverage data in JSON format
-- ✅ Merge multiple profile files
-- ✅ Text and XML (Cobertura) report generation
-- ✅ Fast, single-binary distribution
-- ✅ No Python dependencies
+go-covimerage is a reimplementation of [covimerage](https://github.com/Vimjas/covimerage) in Go.
+It is a single binary that needs no Python, and it writes Cobertura XML that coverage tools such as [octocov](https://github.com/k1LoW/octocov) can read.
 
 ## Installation
+
+With the Go toolchain:
 
 ```bash
 go install github.com/omochice/go-covimerage/cmd/go-covimerage@latest
 ```
 
-Or build from source:
-
-```bash
-git clone https://github.com/omochice/go-covimerage
-cd go-covimerage
-go build ./cmd/go-covimerage
-```
-
-Or run it with Nix:
+With Nix, without installing:
 
 ```bash
 nix run github:Omochice/go-covimerage -- help
@@ -35,142 +21,96 @@ nix run github:Omochice/go-covimerage -- help
 
 ## Usage
 
-### Basic Workflow
+Run the following at the root of your plugin.
 
-1. Generate Vim profile output:
+First, record a profile while your scripts or tests run.
+Profiling has to start before the scripts are loaded, so pass it with `--cmd`.
+The `!` after `profile` is required, because without it the lines inside functions are not recorded.
 
-```vim
-:profile start profile.txt
-:profile! file */path/to/*.vim
-" Run your tests here
-:qall!
+```bash
+vim --cmd 'profile start profile.txt' \
+  --cmd "profile! file $PWD/autoload/*" \
+  --cmd "profile! file $PWD/plugin/*" \
+  -S test.vim -c 'qall!'
 ```
 
-2. Generate coverage data:
+Next, convert the profile into coverage data, and the coverage data into a report.
 
 ```bash
 go-covimerage write-coverage profile.txt
-```
-
-This creates a `.coverage` file containing coverage information.
-
-3. Generate a Cobertura XML report:
-
-```bash
 go-covimerage xml
 ```
 
-### Commands
+This leaves the coverage data in `.coverage` and the report in `coverage.xml`.
 
-#### write-coverage
+### Combining profiles
 
-Parse Vim profile files and generate coverage data.
-
-```bash
-# Basic usage
-go-covimerage write-coverage profile.txt
-
-# Multiple profile files
-go-covimerage write-coverage profile1.txt profile2.txt
-
-# Custom output file
-go-covimerage write-coverage --data-file=my-coverage.json profile.txt
-
-# Append to existing coverage
-go-covimerage write-coverage --append profile.txt
-```
-
-**Options:**
-
-- `--data-file` - Output file path (default: `.coverage`)
-- `--append` - Append to existing coverage data
-
-#### xml
-
-Write a Cobertura XML report from coverage data.
-Files below the working directory are named relative to it, so run the command at the root of your repository.
+Hits of the same line are added up when several profiles are given, for example one from Vim and one from Neovim.
 
 ```bash
-# Read .coverage and write coverage.xml
-go-covimerage xml
-
-# Custom files
-go-covimerage xml --data-file=my-coverage.json --output=report.xml
+go-covimerage write-coverage vim.txt nvim.txt
 ```
 
-**Options:**
+Use `--append` to add to coverage data that already exists.
 
-- `--data-file` - Coverage data file to read (default: `.coverage`)
-- `--output` - Output file path (default: `coverage.xml`)
+```bash
+go-covimerage write-coverage --append another.txt
+```
 
-### Counted Lines
+### Reporting with octocov
 
-Every line counts as executable except blank lines, comments and block ends such as `endif`.
-A continued line shares the hits of the statement it belongs to.
+Point octocov at the report in `.octocov.yml`.
 
-The body of a heredoc (`let x =<< END`) is reported as not executed, because Vim and Neovim do not record counts for it.
+```yaml
+coverage:
+  paths:
+    - coverage.xml
+```
+
+## Commands
+
+Options come before the profile files.
+
+### write-coverage
+
+`go-covimerage write-coverage [options] <profile>...` reads profiles and writes coverage data as JSON.
+
+| Option        | Default     | Description                                   |
+| ------------- | ----------- | --------------------------------------------- |
+| `--data-file` | `.coverage` | File to write the coverage data to            |
+| `--append`    | `false`     | Add to the data file instead of replacing it  |
+
+### xml
+
+`go-covimerage xml [options]` reads coverage data and writes a Cobertura XML report.
+Files below the working directory are named relative to it, and other files keep their absolute path.
+
+| Option        | Default        | Description                         |
+| ------------- | -------------- | ----------------------------------- |
+| `--data-file` | `.coverage`    | File to read the coverage data from |
+| `--output`    | `coverage.xml` | File to write the report to         |
+
+## How lines are counted
+
+Every line is executable except blank lines, comments, and lines that end a block, such as `endif` and `endfunction`.
+A continuation line has the same hits as the first line of its statement.
+
+The body of a heredoc (`let x =<< END`) is reported as not executed, because Vim and Neovim record no count for it.
+
+A function whose lines cannot be found in its script, such as one defined with `:execute`, is left out, and `write-coverage` prints a warning for it.
+
+Branch coverage is not measured, because the profile has no information about it.
 
 ## Development
 
-The development environment is a Nix flake.
-Enter it with `nix develop`, or let direnv load it through `.envrc`.
+The Nix flake provides the tools.
+Enter the environment with `nix develop`, or allow it once with `direnv allow`.
 
 ```bash
-# Run all tests
-go test ./...
-
-# Run tests for a specific package
-go test ./internal/parser/
-
-# Format the repository
-nix fmt
-
-# Build the binary into ./result
-nix build
-
-# Run every check that CI runs, including the tests and linters
-nix flake check
+go test ./...    # Run the tests
+nix fmt          # Format the files
+nix flake check  # Run everything that CI runs
 ```
-
-### Project Structure
-
-```text
-go-covimerage/
-├── cmd/go-covimerage/     # CLI entry point
-├── internal/
-│   ├── parser/            # Vim profile parser
-│   ├── coverage/          # Coverage data generation
-│   └── report/            # Report generators (text, XML)
-├── testdata/              # Test fixtures
-└── flake.nix              # Development environment, checks and package
-```
-
-## Implementation Status
-
-**Completed:**
-
-- ✅ Vim profile parser
-- ✅ Coverage data generation and merging
-- ✅ JSON coverage writer
-- ✅ Text report generator
-- ✅ XML (Cobertura) report generator
-- ✅ CLI with `write-coverage` and `xml` commands
-
-**Future Work:**
-
-- ⏳ `run` command (wrap Vim execution with profiling)
-- ⏳ `report` command (generate text reports from coverage data)
-- ⏳ Configuration file support
-- ⏳ Advanced filtering and source mapping
-
-## Contributing
-
-This project follows Test-Driven Development (TDD) with red-green-refactor cycles. All contributions should:
-
-1. Include tests for new functionality
-2. Follow Go best practices and idioms
-3. Use conventional commit messages
-4. Maintain >80% test coverage
 
 ## License
 
